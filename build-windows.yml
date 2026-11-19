@@ -1,0 +1,173 @@
+name: Build HookahPOS Windows installer
+
+on:
+  push:
+    branches: ["main", "master"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          # Version comes from the VERSION file; for a release tag (v1.2.3) the tag wins.
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $version = $env:GITHUB_REF_NAME.Substring(1) }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version '$version'. Use the form 1.2.3 (VERSION file or tag v1.2.3)." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Building HookahPOS $version"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+          cache: false
+
+      - name: Resolve Go dependencies
+        shell: pwsh
+        run: |
+          go mod tidy
+          if ($LASTEXITCODE -ne 0) { throw "go mod tidy failed" }
+          go mod download
+          if ($LASTEXITCODE -ne 0) { throw "go mod download failed" }
+          go mod verify
+          if ($LASTEXITCODE -ne 0) { throw "go mod verify failed" }
+
+      - name: Check code (vet + tests)
+        shell: pwsh
+        run: |
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { throw "go vet found problems" }
+          go test -count=1 ./...
+          if ($LASTEXITCODE -ne 0) { throw "Go tests failed" }
+
+      - name: Build HookahPOS.exe (Windows x64)
+        shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=$env:VERSION" -o dist/HookahPOS.exe .
+          if ($LASTEXITCODE -ne 0) { throw "go build failed" }
+          if (!(Test-Path dist/HookahPOS.exe)) { throw "HookahPOS.exe was not created" }
+
+      - name: Smoke-test the built HookahPOS.exe
+        shell: pwsh
+        run: |
+          # Start the real exe (no browser window), write and read back through its SQLite API.
+          $env:HOOKAHPOS_NO_BROWSER = "1"
+          $env:HOOKAHPOS_DATA_DIR = Join-Path $env:RUNNER_TEMP "hookah-smoke"
+          $api = "http://127.0.0.1:17831/api/state"
+          $proc = Start-Process -FilePath "dist\HookahPOS.exe" -PassThru
+          try {
+            $first = $null
+            for ($i = 0; $i -lt 40 -and $null -eq $first; $i++) {
+              try { $first = Invoke-RestMethod -Uri $api -TimeoutSec 2 } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if ($null -eq $first) { throw "HookahPOS.exe did not start (no answer from $api)" }
+            if ($null -ne $first.data) { throw "A new database must be empty" }
+            $json = '{"settings":{"rates":{"AZN":1}},"products":[{"id":"t1","name":"Smoke test"}]}'
+            $headers = @{ "X-Rev" = "0" }
+            $save = Invoke-RestMethod -Method Post -Uri $api -Headers $headers -ContentType "application/json" -Body $json
+            if (-not $save.ok) { throw "Saving to SQLite failed" }
+            $back = Invoke-RestMethod -Uri $api -TimeoutSec 5
+            if ($back.data.products[0].name -ne "Smoke test") { throw "Data read back from SQLite does not match" }
+            if ($back.rev -ne 1) { throw "Unexpected revision $($back.rev)" }
+            Write-Host "Smoke test passed: SQLite write/read works."
+          }
+          finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - name: Install or update Inno Setup
+        shell: pwsh
+        run: |
+          for ($i = 1; $i -le 3; $i++) {
+            choco upgrade innosetup --yes --no-progress
+            if ($LASTEXITCODE -eq 0) { break }
+            Write-Host "choco attempt $i failed, retrying..."
+            Start-Sleep -Seconds 10
+          }
+
+      - name: Build Windows installer (setup.exe)
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $iscc = $null
+          foreach ($candidate in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
+            if (Test-Path $candidate) { $iscc = $candidate; break }
+          }
+          if (-not $iscc) { throw "Inno Setup compiler (ISCC.exe) not found" }
+          & $iscc "/DAppVersion=$env:VERSION" "installer\HookahPOS.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          if (!(Test-Path "dist\HookahPOS_Setup_${env:VERSION}_x64.exe")) { throw "Installer was not created" }
+
+      - name: Test-install the setup.exe (silent)
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP "hookah-installed"
+          $setup = Resolve-Path "dist\HookahPOS_Setup_${env:VERSION}_x64.exe"
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=`"$target`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Silent install failed with exit code $($p.ExitCode)" }
+          foreach ($f in @("HookahPOS.exe", "HookahPOS_Icon.ico", "README_RU.md")) {
+            if (!(Test-Path (Join-Path $target $f))) { throw "Installed file missing: $f" }
+          }
+          if ((Get-ChildItem $target -File).Count -lt 5) { throw "Installer did not copy all files" }
+          Write-Host "Silent install OK: $((Get-ChildItem $target -File).Name -join ', ')"
+
+      - name: Package portable files and checksums
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          Copy-Item README_RU.md dist/README_RU.md
+          Copy-Item web/HookahPOS_Icon.ico dist/HookahPOS_Icon.ico
+          Copy-Item -LiteralPath (Get-ChildItem web -Filter *.csv | Select-Object -First 1).FullName -Destination dist/
+          $csv = (Get-ChildItem dist -Filter *.csv | Select-Object -First 1).FullName
+          Compress-Archive -LiteralPath dist/HookahPOS.exe, dist/README_RU.md, dist/HookahPOS_Icon.ico, $csv -DestinationPath "dist/HookahPOS_Portable_${env:VERSION}_x64.zip" -Force
+          Get-FileHash "dist/HookahPOS_Setup_${env:VERSION}_x64.exe", "dist/HookahPOS_Portable_${env:VERSION}_x64.zip" -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content -Path dist/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Upload installer and portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: HookahPOS-Windows-x64-Installer
+          path: |
+            dist/HookahPOS_Setup_${{ steps.ver.outputs.version }}_x64.exe
+            dist/HookahPOS_Portable_${{ steps.ver.outputs.version }}_x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish GitHub Release for version tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/HookahPOS_Setup_${{ steps.ver.outputs.version }}_x64.exe
+            dist/HookahPOS_Portable_${{ steps.ver.outputs.version }}_x64.zip
+            dist/SHA256SUMS.txt

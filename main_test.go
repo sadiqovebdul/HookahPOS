@@ -1,0 +1,284 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func newTestApp(t *testing.T) (*app, http.Handler) {
+	t.Helper()
+	dir := t.TempDir()
+	db, err := openStore(dir)
+	if err != nil {
+		t.Fatalf("openStore: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	a := &app{db: db, dir: dir}
+	return a, a.handler()
+}
+
+func do(h http.Handler, method, path, body string, headers map[string]string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, "http://"+listenAddr+path, strings.NewReader(body))
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func post(h http.Handler, rev int64, body string) *httptest.ResponseRecorder {
+	return do(h, http.MethodPost, "/api/state", body, map[string]string{
+		"Content-Type": "application/json",
+		"X-Rev":        strconv.FormatInt(rev, 10),
+	})
+}
+
+type state struct {
+	Data map[string]json.RawMessage `json:"data"`
+	Rev  int64                      `json:"rev"`
+}
+
+func get(t *testing.T, h http.Handler) state {
+	t.Helper()
+	rec := do(h, http.MethodGet, "/api/state", "", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/state: %d %s", rec.Code, rec.Body.String())
+	}
+	var s state
+	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
+		t.Fatalf("bad JSON: %v: %s", err, rec.Body.String())
+	}
+	return s
+}
+
+const sample = `{
+  "settings": {"rates":{"AZN":1,"USD":1.7},"adminHash":"abc"},
+  "products": [{"id":"p1","name":"Кальян классик","price":12.5,"stock":3},{"id":"p2","name":"Уголь","price":4,"stock":10}],
+  "customers": [{"id":"c1","name":"Əli Məmmədov"}],
+  "sales": [{"id":"s1","number":1,"totalAzn":29}]
+}`
+
+func TestEmptyDatabaseReturnsNull(t *testing.T) {
+	_, h := newTestApp(t)
+	s := get(t, h)
+	if s.Data != nil || s.Rev != 0 {
+		t.Fatalf("empty DB must return data=null rev=0, got %+v", s)
+	}
+}
+
+// Regression test: reading settings back used to fail with a 500 error.
+func TestSaveThenLoadRoundTrip(t *testing.T) {
+	_, h := newTestApp(t)
+	if rec := post(h, 0, sample); rec.Code != http.StatusOK {
+		t.Fatalf("save: %d %s", rec.Code, rec.Body.String())
+	}
+	s := get(t, h)
+	if s.Rev != 1 {
+		t.Fatalf("rev = %d, want 1", s.Rev)
+	}
+	var products []map[string]any
+	if err := json.Unmarshal(s.Data["products"], &products); err != nil || len(products) != 2 {
+		t.Fatalf("products: %v %s", err, s.Data["products"])
+	}
+	if products[0]["id"] != "p1" || products[0]["name"] != "Кальян классик" || products[1]["id"] != "p2" {
+		t.Fatalf("order or content lost: %v", products)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(s.Data["settings"], &settings); err != nil || settings["adminHash"] != "abc" {
+		t.Fatalf("settings lost: %v %s", err, s.Data["settings"])
+	}
+	for _, table := range collections {
+		if _, ok := s.Data[table]; !ok {
+			t.Fatalf("collection %s missing in response", table)
+		}
+	}
+}
+
+func TestSaveReplacesData(t *testing.T) {
+	_, h := newTestApp(t)
+	post(h, 0, sample)
+	rec := post(h, 1, `{"settings":{},"products":[{"id":"p9","name":"Новый"}]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("second save: %d %s", rec.Code, rec.Body.String())
+	}
+	s := get(t, h)
+	var products []map[string]any
+	_ = json.Unmarshal(s.Data["products"], &products)
+	if len(products) != 1 || products[0]["id"] != "p9" {
+		t.Fatalf("old rows must be replaced, got %v", products)
+	}
+	var sales []any
+	_ = json.Unmarshal(s.Data["sales"], &sales)
+	if len(sales) != 0 {
+		t.Fatalf("sales must be empty, got %v", sales)
+	}
+	if s.Rev != 2 {
+		t.Fatalf("rev = %d, want 2", s.Rev)
+	}
+}
+
+func TestStaleRevisionIsRejected(t *testing.T) {
+	_, h := newTestApp(t)
+	post(h, 0, sample)
+	rec := post(h, 0, `{"settings":{},"products":[]}`) // second window with an old revision
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("stale write: got %d, want 409", rec.Code)
+	}
+	var products []any
+	_ = json.Unmarshal(get(t, h).Data["products"], &products)
+	if len(products) != 2 {
+		t.Fatalf("stale write must not change data, got %v", products)
+	}
+}
+
+func TestInvalidPayloadChangesNothing(t *testing.T) {
+	_, h := newTestApp(t)
+	post(h, 0, sample)
+	cases := map[string]string{
+		"not json":       `{{{`,
+		"record no id":   `{"settings":{},"products":[{"name":"без id"}]}`,
+		"bad collection": `{"settings":{},"products":"oops"}`,
+	}
+	for name, body := range cases {
+		if rec := post(h, 1, body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: got %d, want 400", name, rec.Code)
+		}
+	}
+	if s := get(t, h); s.Rev != 1 {
+		t.Fatalf("rev changed after rejected writes: %d", s.Rev)
+	}
+}
+
+func TestMissingRevHeader(t *testing.T) {
+	_, h := newTestApp(t)
+	rec := do(h, http.MethodPost, "/api/state", sample, map[string]string{"Content-Type": "application/json"})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("got %d, want 400", rec.Code)
+	}
+}
+
+func TestGuardRejectsForeignRequests(t *testing.T) {
+	_, h := newTestApp(t)
+	hdr := func(k, v string) map[string]string {
+		return map[string]string{"Content-Type": "application/json", "X-Rev": "0", k: v}
+	}
+	if rec := do(h, http.MethodPost, "/api/state", sample, hdr("Origin", "https://evil.example")); rec.Code != http.StatusForbidden {
+		t.Errorf("foreign Origin: got %d, want 403", rec.Code)
+	}
+	if rec := do(h, http.MethodPost, "/api/state", sample, hdr("Sec-Fetch-Site", "cross-site")); rec.Code != http.StatusForbidden {
+		t.Errorf("cross-site: got %d, want 403", rec.Code)
+	}
+	// A "simple" cross-site form post (text/plain) must not be accepted.
+	rec := do(h, http.MethodPost, "/api/state", sample, map[string]string{"Content-Type": "text/plain", "X-Rev": "0"})
+	if rec.Code != http.StatusUnsupportedMediaType {
+		t.Errorf("text/plain: got %d, want 415", rec.Code)
+	}
+	// DNS rebinding: the Host header is not ours.
+	req := httptest.NewRequest(http.MethodGet, "http://evil.example:17831/api/state", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("foreign Host: got %d, want 403", w.Code)
+	}
+	if s := get(t, h); s.Data != nil {
+		t.Fatalf("rejected requests must not write anything: %+v", s)
+	}
+	// Same-origin requests from the app itself are fine.
+	ok := do(h, http.MethodPost, "/api/state", sample, map[string]string{
+		"Content-Type": "application/json; charset=utf-8", "X-Rev": "0",
+		"Origin": "http://127.0.0.1:17831", "Sec-Fetch-Site": "same-origin",
+	})
+	if ok.Code != http.StatusOK {
+		t.Fatalf("same-origin save: %d %s", ok.Code, ok.Body.String())
+	}
+}
+
+func TestStaticFiles(t *testing.T) {
+	_, h := newTestApp(t)
+	rec := do(h, http.MethodGet, "/", "", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Hookah POS") {
+		t.Fatalf("index: %d", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Fatalf("content type: %s", ct)
+	}
+	csv := do(h, http.MethodGet, "/"+url.PathEscape("Товары_шаблон.csv"), "", nil)
+	if csv.Code != http.StatusOK || !strings.Contains(csv.Body.String(), "Название") {
+		t.Fatalf("csv template: %d", csv.Code)
+	}
+	if ico := do(h, http.MethodGet, "/HookahPOS_Icon.ico", "", nil); ico.Code != http.StatusOK || ico.Body.Len() < 100 {
+		t.Fatalf("icon: %d", ico.Code)
+	}
+	if nf := do(h, http.MethodGet, "/main.go", "", nil); nf.Code != http.StatusNotFound {
+		t.Fatalf("unexpected file served: %d", nf.Code)
+	}
+}
+
+func TestBackupCreatesRestorableCopyAndPrunes(t *testing.T) {
+	a, h := newTestApp(t)
+
+	// An empty database is not worth a backup.
+	if err := a.backupIfDue(true); err != nil {
+		t.Fatalf("backup of empty DB: %v", err)
+	}
+	if entries, _ := os.ReadDir(a.backupDir()); len(entries) != 0 {
+		t.Fatalf("empty DB must not produce backups")
+	}
+
+	post(h, 0, sample)
+	if err := a.backupIfDue(true); err != nil {
+		t.Fatalf("backup: %v", err)
+	}
+	files, _ := filepath.Glob(filepath.Join(a.backupDir(), "HookahPOS_*.db"))
+	if len(files) != 1 {
+		t.Fatalf("want 1 backup, got %v", files)
+	}
+	// Not due again right away.
+	if err := a.backupIfDue(false); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := filepath.Glob(filepath.Join(a.backupDir(), "HookahPOS_*.db")); len(again) != 1 {
+		t.Fatalf("backup must not repeat within the interval: %v", again)
+	}
+
+	// The copy must be a complete, openable database.
+	copyDir := t.TempDir()
+	data, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(copyDir, "HookahPOS.db"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := openStore(copyDir)
+	if err != nil {
+		t.Fatalf("open backup copy: %v", err)
+	}
+	defer restored.Close()
+	var n int
+	if err := restored.QueryRow(`SELECT COUNT(*) FROM products`).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("backup content: n=%d err=%v", n, err)
+	}
+
+	// Pruning keeps only the newest backupKeep files.
+	for i := 0; i < backupKeep+3; i++ {
+		name := filepath.Join(a.backupDir(), fmt.Sprintf("HookahPOS_20000101_%06d.db", i))
+		_ = os.WriteFile(name, []byte("x"), 0o600)
+	}
+	if err := a.backupIfDue(true); err != nil {
+		t.Fatal(err)
+	}
+	left, _ := filepath.Glob(filepath.Join(a.backupDir(), "HookahPOS_*.db"))
+	if len(left) != backupKeep {
+		t.Fatalf("after pruning want %d backups, got %d", backupKeep, len(left))
+	}
+}
