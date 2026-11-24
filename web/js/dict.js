@@ -1,0 +1,2323 @@
+// Русский текст — ключ. [азербайджанский, английский]. Нет записи — показывается русский.
+export const DICT = {
+ "Артикул": [
+  "Kod",
+  "SKU"
+ ],
+ "Без клиента": [
+  "Müştərisiz",
+  "Walk-in customer"
+ ],
+ "В долг": [
+  "Nisyə",
+  "On account"
+ ],
+ "Валовая прибыль": [
+  "Ümumi mənfəət",
+  "Gross profit"
+ ],
+ "Возврат": [
+  "Qaytarma",
+  "Return"
+ ],
+ "Возвраты": [
+  "Qaytarmalar",
+  "Returns"
+ ],
+ "Все": [
+  "Hamısı",
+  "All"
+ ],
+ "Выберите товар": [
+  "Məhsul seçin",
+  "Choose product"
+ ],
+ "Выручка": [
+  "Gəlir",
+  "Revenue"
+ ],
+ "Дата": [
+  "Tarix",
+  "Date"
+ ],
+ "Для продажи в долг выберите клиента": [
+  "Nisyə satış üçün müştəri seçin",
+  "Choose a customer for account sale"
+ ],
+ "Добавить товар": [
+  "Məhsul əlavə et",
+  "Add product"
+ ],
+ "Долг": [
+  "Borc",
+  "Debt"
+ ],
+ "Закрыть": [
+  "Bağla",
+  "Close"
+ ],
+ "Закупка": [
+  "Alış",
+  "Cost"
+ ],
+ "Изменить": [
+  "Dəyiş",
+  "Edit"
+ ],
+ "К оплате": [
+  "Ödəniləcək",
+  "Amount due"
+ ],
+ "Карта": [
+  "Kart",
+  "Card"
+ ],
+ "Касса": [
+  "Kassa",
+  "Register"
+ ],
+ "Категория": [
+  "Kateqoriya",
+  "Category"
+ ],
+ "Клиент": [
+  "Müştəri",
+  "Customer"
+ ],
+ "Клиент сохранён": [
+  "Müştəri yadda saxlanıldı",
+  "Customer saved"
+ ],
+ "Клиенты и долги": [
+  "Müştərilər və borclar",
+  "Customers & debts"
+ ],
+ "Количество": [
+  "Say",
+  "Quantity"
+ ],
+ "Корзина": [
+  "Səbət",
+  "Cart"
+ ],
+ "Корзина пока пуста": [
+  "Səbət boşdur",
+  "Cart is empty"
+ ],
+ "Название": [
+  "Ad",
+  "Name"
+ ],
+ "Наличные": [
+  "Nağd",
+  "Cash"
+ ],
+ "Настройки": [
+  "Parametrlər",
+  "Settings"
+ ],
+ "Ничего не найдено": [
+  "Heç nə tapılmadı",
+  "Nothing found"
+ ],
+ "Новая продажа": [
+  "Yeni satış",
+  "New sale"
+ ],
+ "Оплата": [
+  "Ödəniş",
+  "Payment"
+ ],
+ "Оплата долга": [
+  "Borc ödənişi",
+  "Debt payment"
+ ],
+ "Оплачено": [
+  "Ödənilib",
+  "Paid"
+ ],
+ "Остаток": [
+  "Qalıq",
+  "Stock"
+ ],
+ "Отмена": [
+  "Ləğv et",
+  "Cancel"
+ ],
+ "Отчёты": [
+  "Hesabatlar",
+  "Reports"
+ ],
+ "Оформить возврат": [
+  "Qaytarma rəsmiləşdir",
+  "Process return"
+ ],
+ "Очистить": [
+  "Təmizlə",
+  "Clear"
+ ],
+ "Печать": [
+  "Çap et",
+  "Print"
+ ],
+ "Поставщик": [
+  "Təchizatçı",
+  "Supplier"
+ ],
+ "Поставщик сохранён": [
+  "Təchizatçı yadda saxlanıldı",
+  "Supplier saved"
+ ],
+ "Поставщики": [
+  "Təchizatçılar",
+  "Suppliers"
+ ],
+ "Принять оплату": [
+  "Ödəniş qəbul et",
+  "Receive payment"
+ ],
+ "Причина": [
+  "Səbəb",
+  "Reason"
+ ],
+ "Продаж пока нет": [
+  "Hələ satış yoxdur",
+  "No sales yet"
+ ],
+ "Продажа": [
+  "Satış",
+  "Sale"
+ ],
+ "Продажи": [
+  "Satışlar",
+  "Sales"
+ ],
+ "Продажи и возвраты": [
+  "Satışlar və qaytarmalar",
+  "Sales & returns"
+ ],
+ "РАБОЧЕЕ МЕСТО": [
+  "İŞ SAHƏSİ",
+  "WORKSPACE"
+ ],
+ "Сдача": [
+  "Qalıq",
+  "Change"
+ ],
+ "Сегодня": [
+  "Bu gün",
+  "Today"
+ ],
+ "Сохранено": [
+  "Yadda saxlanıldı",
+  "Saved"
+ ],
+ "Сохранить": [
+  "Yadda saxla",
+  "Save"
+ ],
+ "Статус": [
+  "Status",
+  "Status"
+ ],
+ "Сумма": [
+  "Məbləğ",
+  "Subtotal"
+ ],
+ "Телефон": [
+  "Telefon",
+  "Phone"
+ ],
+ "Тема оформления": [
+  "Mövzu",
+  "Theme"
+ ],
+ "Товар сохранён": [
+  "Məhsul yadda saxlanıldı",
+  "Product saved"
+ ],
+ "Товаров пока нет. Добавьте первый товар.": [
+  "Məhsul yoxdur. İlk məhsulu əlavə edin.",
+  "No products yet. Add your first product."
+ ],
+ "Товары и склад": [
+  "Məhsullar və anbar",
+  "Products & stock"
+ ],
+ "У клиента нет долга": [
+  "Müştərinin borcu yoxdur",
+  "Customer has no debt"
+ ],
+ "Удалить": [
+  "Sil",
+  "Delete"
+ ],
+ "Цена": [
+  "Qiymət",
+  "Price"
+ ],
+ "Чек": [
+  "Qəbz",
+  "Receipt"
+ ],
+ "Чеков": [
+  "Çeklər",
+  "Receipts"
+ ],
+ "Штрихкод": [
+  "Barkod",
+  "Barcode"
+ ],
+ "Штрихкод или название товара…": [
+  "Barkod və ya məhsul adı…",
+  "Barcode or product name…"
+ ],
+ "Этот месяц": [
+  "Bu ay",
+  "This month"
+ ],
+ "+ Внесения": [
+  "+ Daxilolmalar",
+  "+ Deposits"
+ ],
+ "+ Погашение долгов": [
+  "+ Borc ödənişləri",
+  "+ Debt payments"
+ ],
+ "+ Продажи наличными": [
+  "+ Nağd satışlar",
+  "+ Cash sales"
+ ],
+ "30 дней": [
+  "30 gün",
+  "30 days"
+ ],
+ "7 дней": [
+  "7 gün",
+  "7 days"
+ ],
+ "A4: 3 × 8 (70 × 37 мм)": [
+  "A4: 3 × 8 (70 × 37 mm)",
+  "A4: 3 × 8 (70 × 37 mm)"
+ ],
+ "A4: 4 × 10 (52 × 29 мм)": [
+  "A4: 4 × 10 (52 × 29 mm)",
+  "A4: 4 × 10 (52 × 29 mm)"
+ ],
+ "ABC: A ({a} товаров) дают 80% выручки — их нельзя допускать к нулю; C ({c}) — «хвост», его можно сократить.": [
+  "ABC: A ({a} məhsul) gəlirin 80%-ni verir — onların qalığı sıfıra düşməməlidir; C ({c}) — «quyruq»dur, azaltmaq olar.",
+  "ABC: A ({a} products) bring 80% of revenue — never let them run out; C ({c}) is the \"tail\" that can be trimmed."
+ ],
+ "HookahPOS открыт в другом окне, и там уже сохранены новые данные. Чтобы ничего не потерять, перезагрузите страницу.": [
+  "HookahPOS başqa pəncərədə açıqdır və orada yeni məlumatlar artıq saxlanılıb. Heç nə itməsin deyə səhifəni yenidən yükləyin.",
+  "HookahPOS is open in another window and newer data has already been saved there. Reload the page so nothing is lost."
+ ],
+ "OK": [
+  "OK",
+  "OK"
+ ],
+ "VÖEN": [
+  "VÖEN",
+  "Tax ID (VÖEN)"
+ ],
+ "VÖEN (налоговый номер)": [
+  "VÖEN (vergi nömrəsi)",
+  "Tax ID (VÖEN)"
+ ],
+ "X-ОТЧЁТ (смена открыта)": [
+  "X-HESABAT (növbə açıqdır)",
+  "X-REPORT (shift open)"
+ ],
+ "X-отчёт": [
+  "X-hesabat",
+  "X-report"
+ ],
+ "Z-ОТЧЁТ (закрытие смены)": [
+  "Z-HESABAT (növbənin bağlanması)",
+  "Z-REPORT (shift closing)"
+ ],
+ "АННУЛИРОВАН": [
+  "LƏĞV EDİLİB",
+  "VOIDED"
+ ],
+ "Администратор": [
+  "Administrator",
+  "Administrator"
+ ],
+ "Администратор подтверждает чувствительные действия паролем. Пароли хранятся только в виде хэша.": [
+  "Administrator həssas əməliyyatları parolla təsdiqləyir. Parollar yalnız heş şəklində saxlanılır.",
+  "The administrator confirms sensitive actions with a password. Passwords are stored only as hashes."
+ ],
+ "Адрес": [
+  "Ünvan",
+  "Address"
+ ],
+ "Активен (виден на кассе)": [
+  "Aktivdir (kassada görünür)",
+  "Active (visible at the register)"
+ ],
+ "Аннулирован": [
+  "Ləğv edilib",
+  "Voided"
+ ],
+ "Аннулированные": [
+  "Ləğv edilmişlər",
+  "Voided"
+ ],
+ "Аннулировать": [
+  "Ləğv et",
+  "Void"
+ ],
+ "Аннулировать чек": [
+  "Çeki ləğv et",
+  "Void receipt"
+ ],
+ "Аннулировать чек №{n}?": [
+  "Çek №{n} ləğv edilsin?",
+  "Void receipt №{n}?"
+ ],
+ "Архив": [
+  "Arxiv",
+  "Archive"
+ ],
+ "База данных": [
+  "Verilənlər bazası",
+  "Database"
+ ],
+ "Без аннулированных": [
+  "Ləğv edilmişlər istisna",
+  "Excluding voided"
+ ],
+ "Без категории": [
+  "Kateqoriyasız",
+  "No category"
+ ],
+ "Без поставщика": [
+  "Təchizatçısız",
+  "No supplier"
+ ],
+ "Без сдачи": [
+  "Qalıqsız",
+  "Exact amount"
+ ],
+ "Больше — только с паролем администратора": [
+  "Çoxu — yalnız administrator parolu ilə",
+  "Higher — only with the administrator password"
+ ],
+ "Брак / поломка": [
+  "Nasazlıq / sınma",
+  "Defect / breakage"
+ ],
+ "Бренд": [
+  "Brend",
+  "Brand"
+ ],
+ "Бренд / производитель": [
+  "Brend / istehsalçı",
+  "Brand / manufacturer"
+ ],
+ "Будут удалены ВСЕ товары, клиенты, продажи и история. Это нельзя отменить (кроме восстановления из копии). Продолжить?": [
+  "BÜTÜN məhsullar, müştərilər, satışlar və tarixçə silinəcək. Bunu geri qaytarmaq olmaz (ehtiyat nüsxədən bərpa istisna). Davam edilsin?",
+  "ALL products, customers, sales and history will be deleted. This cannot be undone (except by restoring a backup). Continue?"
+ ],
+ "В Азербайджане продажи с оплатой наличными/картой обычно требуют контрольно-кассового аппарата, подключённого к налоговой. Эта программа его не заменяет.": [
+  "Azərbaycanda nağd/kartla satışlar adətən vergi orqanına qoşulmuş nəzarət-kassa aparatı tələb edir. Bu proqram onu əvəz etmir.",
+  "In Azerbaijan, cash/card sales normally require a cash register connected to the tax authority. This program does not replace one."
+ ],
+ "В валюте": [
+  "Valyutada",
+  "In currency"
+ ],
+ "В долг: {x}": [
+  "Nisyə: {x}",
+  "On account: {x}"
+ ],
+ "В категории «{c}» {n} товаров — они станут «без категории». Удалить?": [
+  "«{c}» kateqoriyasında {n} məhsul var — onlar «kateqoriyasız» olacaq. Silinsin?",
+  "Category \"{c}\" has {n} products — they will become uncategorized. Delete?"
+ ],
+ "В программе": [
+  "Proqramda",
+  "In system"
+ ],
+ "В счёт долга": [
+  "Borcun hesabına",
+  "Against debt"
+ ],
+ "В файле нет подходящих строк": [
+  "Faylda uyğun sətir yoxdur",
+  "No usable rows in the file"
+ ],
+ "В файле нет строк с товарами": [
+  "Faylda məhsul sətirləri yoxdur",
+  "The file has no product rows"
+ ],
+ "Валюта по умолчанию": [
+  "Susmaya görə valyuta",
+  "Default currency"
+ ],
+ "Введите CLEAN для подтверждения": [
+  "Təsdiq üçün CLEAN yazın",
+  "Type CLEAN to confirm"
+ ],
+ "Введите посчитанную сумму": [
+  "Hesablanmış məbləği daxil edin",
+  "Enter the counted amount"
+ ],
+ "Вернуть": [
+  "Qaytar",
+  "Return"
+ ],
+ "Вернуть деньги": [
+  "Pulu qaytar",
+  "Refund money"
+ ],
+ "Вернуть отложенный чек": [
+  "Təxirə salınmış çeki qaytar",
+  "Resume the parked receipt"
+ ],
+ "Версия": [
+  "Versiya",
+  "Version"
+ ],
+ "Владелец забрал выручку. Деньги из ящика уходят, но это не расход.": [
+  "Sahib gəliri götürdü. Pul çekmecədən çıxır, lakin bu xərc deyil.",
+  "The owner took the takings. Money leaves the drawer, but it is not an expense."
+ ],
+ "Внесение": [
+  "Daxilolma",
+  "Deposit"
+ ],
+ "Внесение в кассу": [
+  "Kassaya daxilolma",
+  "Cash deposit"
+ ],
+ "Внесения": [
+  "Daxilolmalar",
+  "Deposits"
+ ],
+ "Возврат оформлен: {x}": [
+  "Qaytarma rəsmiləşdirildi: {x}",
+  "Return processed: {x}"
+ ],
+ "Возврат по чеку №{n}": [
+  "Çek №{n} üzrə qaytarma",
+  "Return for receipt №{n}"
+ ],
+ "Возвратов за этот период нет": [
+  "Bu dövr üçün qaytarma yoxdur",
+  "No returns in this period"
+ ],
+ "Возвраты наличными": [
+  "Nağd qaytarmalar",
+  "Cash returns"
+ ],
+ "Возвраты по чеку": [
+  "Çek üzrə qaytarmalar",
+  "Returns for this receipt"
+ ],
+ "Войти": [
+  "Daxil ol",
+  "Sign in"
+ ],
+ "Восстановить": [
+  "Bərpa et",
+  "Restore"
+ ],
+ "Время": [
+  "Vaxt",
+  "Time"
+ ],
+ "Все в наличии и нет": [
+  "Hamısı (var və yox)",
+  "All (in stock or not)"
+ ],
+ "Все категории": [
+  "Bütün kateqoriyalar",
+  "All categories"
+ ],
+ "Все причины": [
+  "Bütün səbəblər",
+  "All reasons"
+ ],
+ "Все текущие данные будут заменены копией от {d}. Перед этим программа сохранит копию текущих данных. Продолжить?": [
+  "Bütün cari məlumatlar {d} tarixli nüsxə ilə əvəz olunacaq. Əvvəlcə proqram cari məlumatların nüsxəsini saxlayacaq. Davam edilsin?",
+  "All current data will be replaced by the copy from {d}. The program will first save a copy of the current data. Continue?"
+ ],
+ "Все чеки": [
+  "Bütün çeklər",
+  "All receipts"
+ ],
+ "Вся сумма записывается в долг клиента.": [
+  "Bütün məbləğ müştərinin borcuna yazılır.",
+  "The whole amount is recorded as the customer's debt."
+ ],
+ "Всё в порядке: ничего не заканчивается. Минимальный остаток задаётся в карточке товара (по умолчанию — в настройках).": [
+  "Hər şey qaydasındadır: heç nə qurtarmır. Minimum qalıq məhsul kartında təyin olunur (susmaya görə — ayarlarda).",
+  "All good: nothing is running out. The minimum stock is set in the product card (default — in settings)."
+ ],
+ "Всё время": [
+  "Bütün dövr",
+  "All time"
+ ],
+ "Всё продаётся": [
+  "Hamısı satılır",
+  "Everything sells"
+ ],
+ "Вход в кассу": [
+  "Kassaya giriş",
+  "Register sign-in"
+ ],
+ "Вчера": [
+  "Dünən",
+  "Yesterday"
+ ],
+ "Выберите товар, чтобы увидеть всю историю: приёмки, продажи, возвраты, списания.": [
+  "Bütün tarixçəni görmək üçün məhsul seçin: qəbullar, satışlar, qaytarmalar, silinmələr.",
+  "Pick a product to see its full history: receipts, sales, returns, write-offs."
+ ],
+ "Выбрать товар…": [
+  "Məhsul seç…",
+  "Choose product…"
+ ],
+ "Выручка (чистая)": [
+  "Gəlir (xalis)",
+  "Revenue (net)"
+ ],
+ "Выручка и прибыль по дням": [
+  "Günlər üzrə gəlir və mənfəət",
+  "Revenue and profit by day"
+ ],
+ "Да": [
+  "Bəli",
+  "Yes"
+ ],
+ "Данные из старой версии перенесены в базу SQLite": [
+  "Köhnə versiyanın məlumatları SQLite bazasına köçürüldü",
+  "Data from the old version was moved into the SQLite database"
+ ],
+ "Данные изменены в другом окне": [
+  "Məlumatlar başqa pəncərədə dəyişdirilib",
+  "Data was changed in another window"
+ ],
+ "Данные не изменены. Закройте окно и запустите HookahPOS заново.": [
+  "Məlumatlar dəyişdirilməyib. Pəncərəni bağlayın və HookahPOS-u yenidən işə salın.",
+  "Your data is untouched. Close the window and start HookahPOS again."
+ ],
+ "Дата поступления": [
+  "Daxilolma tarixi",
+  "Receipt date"
+ ],
+ "Движение": [
+  "Hərəkət",
+  "Movement"
+ ],
+ "Движение денег в кассе": [
+  "Kassada pul hərəkəti",
+  "Cash movements"
+ ],
+ "Действие": [
+  "Əməliyyat",
+  "Action"
+ ],
+ "Деньги потрачены на нужды магазина (вода, доставка, аренда…). Уменьшает прибыль.": [
+  "Pul mağazanın ehtiyacına xərclənib (su, çatdırılma, kirayə…). Mənfəəti azaldır.",
+  "Money was spent on the shop's needs (water, delivery, rent…). Reduces profit."
+ ],
+ "Детали": [
+  "Təfərrüatlar",
+  "Details"
+ ],
+ "Для себя / подарок": [
+  "Özümüz üçün / hədiyyə",
+  "Own use / gift"
+ ],
+ "Добавить категорию": [
+  "Kateqoriya əlavə et",
+  "Add category"
+ ],
+ "Добавить пользователя": [
+  "İstifadəçi əlavə et",
+  "Add user"
+ ],
+ "Добавить товар: сканируйте штрихкод или введите название": [
+  "Məhsul əlavə et: ştrix-kodu skan edin və ya adı yazın",
+  "Add a product: scan the barcode or type the name"
+ ],
+ "Добавлено в приёмку: {n}": [
+  "Qəbula əlavə edildi: {n}",
+  "Added to the receipt: {n}"
+ ],
+ "Документ": [
+  "Sənəd",
+  "Document"
+ ],
+ "Долг ±": [
+  "Borc ±",
+  "Debt ±"
+ ],
+ "Долги клиентов": [
+  "Müştəri borcları",
+  "Customer debts"
+ ],
+ "Должно быть в кассе": [
+  "Kassada olmalıdır",
+  "Should be in the drawer"
+ ],
+ "Должно быть наличными": [
+  "Nağd olaraq olmalıdır",
+  "Expected cash"
+ ],
+ "Должны магазину": [
+  "Mağazaya borcludurlar",
+  "Owed to the shop"
+ ],
+ "Доля": [
+  "Pay",
+  "Share"
+ ],
+ "Другое": [
+  "Digər",
+  "Other"
+ ],
+ "Единиц на складе": [
+  "Anbarda ədəd",
+  "Units in stock"
+ ],
+ "Журнал действий": [
+  "Əməliyyat jurnalı",
+  "Activity log"
+ ],
+ "Завершить продажу на {x}?": [
+  "{x} məbləğində satış tamamlansın?",
+  "Complete the sale for {x}?"
+ ],
+ "Загрузить JSON": [
+  "JSON yüklə",
+  "Upload JSON"
+ ],
+ "Загрузить копию: товаров {p}, чеков {s}? Все текущие данные будут заменены.": [
+  "Nüsxə yüklənsin: {p} məhsul, {s} çek? Bütün cari məlumatlar əvəz olunacaq.",
+  "Load the backup: {p} products, {s} receipts? All current data will be replaced."
+ ],
+ "Заказ перенесён в приёмку — проверьте количество и закупочные цены": [
+  "Sifariş qəbula köçürüldü — say və alış qiymətlərini yoxlayın",
+  "The order was moved into goods receipt — check quantities and cost prices"
+ ],
+ "Заказ поставщику": [
+  "Təchizatçıya sifariş",
+  "Supplier order"
+ ],
+ "Заказать": [
+  "Sifariş et",
+  "Order"
+ ],
+ "Заказать у поставщика": [
+  "Təchizatçıdan sifariş et",
+  "Order from supplier"
+ ],
+ "Заканчиваются": [
+  "Qurtarır",
+  "Running low"
+ ],
+ "Закрыта": [
+  "Bağlanıb",
+  "Closed"
+ ],
+ "Закрытых смен пока нет": [
+  "Hələ bağlanmış növbə yoxdur",
+  "No closed shifts yet"
+ ],
+ "Закрыть смену": [
+  "Növbəni bağla",
+  "Close shift"
+ ],
+ "Закрыть смену №{n}": [
+  "Növbə №{n} bağlansın",
+  "Close shift №{n}"
+ ],
+ "Закуплено": [
+  "Alınıb",
+  "Purchased"
+ ],
+ "Залежавшийся товар": [
+  "Satılmayan mallar",
+  "Slow-moving stock"
+ ],
+ "Залежавшимся считать после, дней": [
+  "Satılmayan sayılma müddəti, gün",
+  "Consider slow-moving after, days"
+ ],
+ "Заменить текущий штрихкод внутренним?": [
+  "Cari ştrix-kod daxili kodla əvəz edilsin?",
+  "Replace the current barcode with an internal one?"
+ ],
+ "Заметка": [
+  "Qeyd",
+  "Note"
+ ],
+ "Заметка (условия, сроки доставки…)": [
+  "Qeyd (şərtlər, çatdırılma müddəti…)",
+  "Note (terms, delivery times…)"
+ ],
+ "Заморожено": [
+  "Dondurulub",
+  "Tied up"
+ ],
+ "Записано": [
+  "Yazıldı",
+  "Recorded"
+ ],
+ "Записей нет": [
+  "Qeyd yoxdur",
+  "No records"
+ ],
+ "ИТОГО": [
+  "CƏMİ",
+  "TOTAL"
+ ],
+ "Избранное": [
+  "Seçilmişlər",
+  "Favorites"
+ ],
+ "Излишек: ": [
+  "Artıq: ",
+  "Surplus: "
+ ],
+ "Изменение": [
+  "Dəyişiklik",
+  "Change"
+ ],
+ "Изменение количества": [
+  "Say dəyişikliyi",
+  "Quantity change"
+ ],
+ "Изъятие": [
+  "Çıxarış",
+  "Withdrawal"
+ ],
+ "Изъятие (инкассация)": [
+  "Çıxarış (inkassasiya)",
+  "Withdrawal (cash pick-up)"
+ ],
+ "Импорт CSV": [
+  "CSV idxal",
+  "Import CSV"
+ ],
+ "Импорт завершён: +{a}, обновлено {b}": [
+  "İdxal tamamlandı: +{a}, yenilənib {b}",
+  "Import finished: +{a}, updated {b}"
+ ],
+ "Импорт: новых {a}, обновить существующих {b}. Строк с ошибками: {e}. Продолжить?": [
+  "İdxal: yeni {a}, mövcud olanlardan yenilənəcək {b}. Xətalı sətir: {e}. Davam edilsin?",
+  "Import: {a} new, {b} existing will be updated. Rows with errors: {e}. Continue?"
+ ],
+ "Имя": [
+  "Ad",
+  "Name"
+ ],
+ "Инвентаризация": [
+  "İnventarizasiya",
+  "Stocktake"
+ ],
+ "Инвентаризация применена: изменено {n}": [
+  "İnventarizasiya tətbiq olundu: dəyişdirildi {n}",
+  "Stocktake applied: {n} changed"
+ ],
+ "История": [
+  "Tarixçə",
+  "History"
+ ],
+ "История движения": [
+  "Hərəkət tarixçəsi",
+  "Movement history"
+ ],
+ "История чеков, возвраты и аннулирование": [
+  "Çeklərin tarixçəsi, qaytarmalar və ləğvetmə",
+  "Receipt history, returns and voiding"
+ ],
+ "История: {n}": [
+  "Tarixçə: {n}",
+  "History: {n}"
+ ],
+ "Истёк срок / испорчено": [
+  "Müddəti bitib / xarab olub",
+  "Expired / spoiled"
+ ],
+ "Итого": [
+  "Cəmi",
+  "Total"
+ ],
+ "Итого выручка": [
+  "Cəmi gəlir",
+  "Total revenue"
+ ],
+ "К возврату": [
+  "Qaytarılacaq",
+  "To refund"
+ ],
+ "Карта и перевод больше суммы чека": [
+  "Kart və köçürmə çekin məbləğindən çoxdur",
+  "Card and transfer exceed the receipt total"
+ ],
+ "Кассир": [
+  "Kassir",
+  "Cashier"
+ ],
+ "Кассиры видят только кассу, товары и клиентов; отчёты, настройки и цены закупки скрыты.": [
+  "Kassirlər yalnız kassanı, məhsulları və müştriləri görür; hesabatlar, ayarlar və alış qiymətləri gizlədilir.",
+  "Cashiers see only the register, products and customers; reports, settings and cost prices are hidden."
+ ],
+ "Категории товаров": [
+  "Məhsul kateqoriyaları",
+  "Product categories"
+ ],
+ "Клиент: {n}": [
+  "Müştəri: {n}",
+  "Customer: {n}"
+ ],
+ "Клиентов": [
+  "Müştəri sayı",
+  "Customers"
+ ],
+ "Клиентов пока нет": [
+  "Hələ müştəri yoxdur",
+  "No customers yet"
+ ],
+ "Когда покупают (выручка по часам)": [
+  "Nə vaxt alırlar (saatlar üzrə gəlir)",
+  "When people buy (revenue by hour)"
+ ],
+ "Кол-во": [
+  "Say",
+  "Qty"
+ ],
+ "Количество должно быть не меньше 1: {n}": [
+  "Say 1-dən az ola bilməz: {n}",
+  "Quantity must be at least 1: {n}"
+ ],
+ "Комментарий": [
+  "Şərh",
+  "Comment"
+ ],
+ "Комментарий (необязательно)": [
+  "Şərh (məcburi deyil)",
+  "Comment (optional)"
+ ],
+ "Контакт": [
+  "Əlaqə",
+  "Contact"
+ ],
+ "Контактное лицо": [
+  "Əlaqədar şəxs",
+  "Contact person"
+ ],
+ "Конфликт": [
+  "Münaqişə",
+  "Conflict"
+ ],
+ "Копий": [
+  "Nüsxə sayı",
+  "Copies"
+ ],
+ "Копий пока нет": [
+  "Hələ nüsxə yoxdur",
+  "No backups yet"
+ ],
+ "Копировать": [
+  "Kopyala",
+  "Copy"
+ ],
+ "Копия создана": [
+  "Nüsxə yaradıldı",
+  "Backup created"
+ ],
+ "Кто": [
+  "Kim",
+  "Who"
+ ],
+ "Кто поставляет товар и сколько закуплено": [
+  "Kim mal təchiz edir və nə qədər alınıb",
+  "Who supplies goods and how much was bought"
+ ],
+ "Курс должен быть больше 0": [
+  "Məzənnə 0-dan böyük olmalıdır",
+  "The rate must be greater than 0"
+ ],
+ "Личная скидка, %": [
+  "Fərdi endirim, %",
+  "Personal discount, %"
+ ],
+ "Магазин и чек": [
+  "Mağaza və çek",
+  "Shop and receipt"
+ ],
+ "Макс. скидка кассира, %": [
+  "Kassirin maks. endirimi, %",
+  "Cashier max discount, %"
+ ],
+ "Мало на складе ({n}):": [
+  "Anbarda azdır ({n}):",
+  "Low on stock ({n}):"
+ ],
+ "Маржа": [
+  "Marja",
+  "Margin"
+ ],
+ "Мин. остаток по умолчанию": [
+  "Susmaya görə min. qalıq",
+  "Default minimum stock"
+ ],
+ "Минимальный остаток": [
+  "Minimum qalıq",
+  "Minimum stock"
+ ],
+ "Минимум": [
+  "Minimum",
+  "Minimum"
+ ],
+ "Минимум 4 символа": [
+  "Ən azı 4 simvol",
+  "At least 4 characters"
+ ],
+ "Минус — списать, плюс — добавить (нашли лишнее)": [
+  "Mənfi — silmək, müsbət — əlavə etmək (artıq tapılıb)",
+  "Minus — write off, plus — add (found extra)"
+ ],
+ "Можно вернуть": [
+  "Qaytarıla bilər",
+  "Can return"
+ ],
+ "На карту": [
+  "Karta",
+  "To card"
+ ],
+ "Название категории": [
+  "Kateqoriya adı",
+  "Category name"
+ ],
+ "Название магазина": [
+  "Mağazanın adı",
+  "Shop name"
+ ],
+ "Найдено: {n}. Выберите товар.": [
+  "Tapıldı: {n}. Məhsulu seçin.",
+  "Found: {n}. Pick a product."
+ ],
+ "Найти": [
+  "Tap",
+  "Find"
+ ],
+ "Накладная": [
+  "Qaimə",
+  "Invoice"
+ ],
+ "Наличными": [
+  "Nağd",
+  "In cash"
+ ],
+ "Наличных в кассе на начало, ₼": [
+  "Başlanğıcda kassada nağd, ₼",
+  "Cash in the drawer at the start, ₼"
+ ],
+ "Наличных в начале": [
+  "Başlanğıcda nağd",
+  "Opening cash"
+ ],
+ "Наценка {m}% · маржа {g}%": [
+  "Əlavə {m}% · marja {g}%",
+  "Markup {m}% · margin {g}%"
+ ],
+ "Начальный остаток": [
+  "Başlanğıc qalıq",
+  "Opening balance"
+ ],
+ "Начальный остаток / ввод вручную": [
+  "Başlanğıc qalıq / əllə daxiletmə",
+  "Opening balance / manual entry"
+ ],
+ "Не продавался {d} дней, деньги заморожены: {x}": [
+  "{d} gündür satılmayıb, dondurulmuş vəsait: {x}",
+  "Not sold for {d} days, money tied up: {x}"
+ ],
+ "Не удалось аннулировать": [
+  "Ləğv etmək mümkün olmadı",
+  "Could not void"
+ ],
+ "Не удалось восстановить: ": [
+  "Bərpa etmək mümkün olmadı: ",
+  "Could not restore: "
+ ],
+ "Не удалось завершить продажу": [
+  "Satışı tamamlamaq mümkün olmadı",
+  "Could not complete the sale"
+ ],
+ "Не удалось открыть базу данных": [
+  "Verilənlər bazasını açmaq mümkün olmadı",
+  "Could not open the database"
+ ],
+ "Не удалось принять товар": [
+  "Malı qəbul etmək mümkün olmadı",
+  "Could not receive the goods"
+ ],
+ "Не удалось скопировать": [
+  "Kopyalamaq mümkün olmadı",
+  "Could not copy"
+ ],
+ "Не удалось создать копию": [
+  "Nüsxə yaratmaq mümkün olmadı",
+  "Could not create the backup"
+ ],
+ "Не является фискальным документом": [
+  "Fiskal sənəd deyil",
+  "Not a fiscal document"
+ ],
+ "Неверная закупочная цена": [
+  "Alış qiyməti yanlışdır",
+  "Invalid cost price"
+ ],
+ "Неверная сумма": [
+  "Məbləğ yanlışdır",
+  "Invalid amount"
+ ],
+ "Неверная цена продажи: {n}": [
+  "Satış qiyməti yanlışdır: {n}",
+  "Invalid sale price: {n}"
+ ],
+ "Неверное значение": [
+  "Yanlış dəyər",
+  "Invalid value"
+ ],
+ "Неверный пароль": [
+  "Parol yanlışdır",
+  "Wrong password"
+ ],
+ "Недостаточно товара «{n}»: на складе {s}": [
+  "«{n}» məhsulu kifayət deyil: anbarda {s}",
+  "Not enough \"{n}\": {s} in stock"
+ ],
+ "Недостача {x} уйдёт в долг клиента": [
+  "{x} çatışmayan məbləğ müştərinin borcuna yazılacaq",
+  "The shortfall of {x} will go on the customer's debt"
+ ],
+ "Недостача: ": [
+  "Çatışmazlıq: ",
+  "Shortage: "
+ ],
+ "Некорректный файл копии": [
+  "Nüsxə faylı yanlışdır",
+  "Invalid backup file"
+ ],
+ "Нельзя вернуть больше, чем куплено": [
+  "Alınandan çox qaytarmaq olmaz",
+  "You cannot return more than was bought"
+ ],
+ "Нельзя отменить: часть товара «{n}» уже продана": [
+  "Ləğv etmək olmaz: «{n}» malının bir hissəsi artıq satılıb",
+  "Cannot cancel: part of \"{n}\" has already been sold"
+ ],
+ "Нельзя списать больше, чем есть на складе": [
+  "Anbarda olandan çox silmək olmaz",
+  "You cannot write off more than is in stock"
+ ],
+ "Нельзя убрать последнего администратора": [
+  "Sonuncu administratoru çıxarmaq olmaz",
+  "You cannot remove the last administrator"
+ ],
+ "Нельзя удалить: товар из возврата уже продан или списан": [
+  "Silmək olmaz: qaytarmadakı mal artıq satılıb və ya silinib",
+  "Cannot delete: the returned goods have already been sold or written off"
+ ],
+ "Нет в наличии": [
+  "Anbarda yoxdur",
+  "Out of stock"
+ ],
+ "Нет продаж за период": [
+  "Bu dövrdə satış yoxdur",
+  "No sales in this period"
+ ],
+ "Нет товаров для печати": [
+  "Çap üçün məhsul yoxdur",
+  "No products to print"
+ ],
+ "Ниже этого количества товар попадает в «Заказ поставщику»": [
+  "Bu saydan aşağı olan mal «Təchizatçıya sifariş»ə düşür",
+  "Below this quantity the product appears in \"Supplier order\""
+ ],
+ "Ничего не отмечено. Напечатать этикетки для первых {n} товаров списка?": [
+  "Heç nə seçilməyib. Siyahının ilk {n} məhsulu üçün etiket çap edilsin?",
+  "Nothing is selected. Print labels for the first {n} products of the list?"
+ ],
+ "Новая категория…": [
+  "Yeni kateqoriya…",
+  "New category…"
+ ],
+ "Новое название категории": [
+  "Kateqoriyanın yeni adı",
+  "New category name"
+ ],
+ "Новый клиент": [
+  "Yeni müştəri",
+  "New customer"
+ ],
+ "Новый пароль или PIN (пусто = не менять)": [
+  "Yeni parol və ya PIN (boş = dəyişmə)",
+  "New password or PIN (empty = keep)"
+ ],
+ "Новый пользователь": [
+  "Yeni istifadəçi",
+  "New user"
+ ],
+ "Новый поставщик": [
+  "Yeni təchizatçı",
+  "New supplier"
+ ],
+ "Новый товар": [
+  "Yeni məhsul",
+  "New product"
+ ],
+ "Нужны колонки «Название» и «Цена». Скачайте шаблон CSV.": [
+  "«Ad» və «Qiymət» sütunları lazımdır. CSV şablonunu yükləyin.",
+  "The \"Name\" and \"Price\" columns are required. Download the CSV template."
+ ],
+ "Опасная зона": [
+  "Təhlükəli zona",
+  "Danger zone"
+ ],
+ "Операция": [
+  "Əməliyyat",
+  "Operation"
+ ],
+ "Оплата по умолчанию": [
+  "Susmaya görə ödəniş",
+  "Default payment"
+ ],
+ "Оплата принята": [
+  "Ödəniş qəbul edildi",
+  "Payment received"
+ ],
+ "Оплатить": [
+  "Ödə",
+  "Pay"
+ ],
+ "Остатки, приёмка, инвентаризация, списания": [
+  "Qalıqlar, mal qəbulu, inventarizasiya, silinmələr",
+  "Stock levels, goods receipt, stocktake, write-offs"
+ ],
+ "Остаток меняется приёмкой, продажей, списанием или инвентаризацией": [
+  "Qalıq mal qəbulu, satış, silinmə və ya inventarizasiya ilə dəyişir",
+  "Stock changes through receipts, sales, write-offs or stocktake"
+ ],
+ "Остаток не может быть отрицательным": [
+  "Qalıq mənfi ola bilməz",
+  "Stock cannot be negative"
+ ],
+ "Остаток не уйдёт в минус; событие попадёт в журнал.": [
+  "Qalıq mənfiyə düşməyəcək; hadisə jurnala yazılacaq.",
+  "Stock will not go below zero; the event is logged."
+ ],
+ "Остаток обновлён": [
+  "Qalıq yeniləndi",
+  "Stock updated"
+ ],
+ "Остаток сейчас": [
+  "Hazırkı qalıq",
+  "Stock now"
+ ],
+ "Откройте смену, укажите размен — и можно продавать.": [
+  "Növbəni açın, xırda pulu göstərin — və satış edə bilərsiniz.",
+  "Open the shift, enter the float — and you can sell."
+ ],
+ "Откройте смену, чтобы начать продажи.": [
+  "Satışa başlamaq üçün növbəni açın.",
+  "Open a shift to start selling."
+ ],
+ "Открыта": [
+  "Açılıb",
+  "Opened"
+ ],
+ "Открытие, закрытие, расходы, Z-отчёт": [
+  "Açılış, bağlanış, xərclər, Z-hesabat",
+  "Opening, closing, expenses, Z-report"
+ ],
+ "Открыть": [
+  "Aç",
+  "Open"
+ ],
+ "Открыть смену": [
+  "Növbəni aç",
+  "Open shift"
+ ],
+ "Отложить": [
+  "Təxirə sal",
+  "Park"
+ ],
+ "Отменить": [
+  "Ləğv et",
+  "Cancel"
+ ],
+ "Отменить приёмку? Товар будет списан обратно со склада.": [
+  "Qəbul ləğv edilsin? Mal anbardan geri silinəcək.",
+  "Cancel this receipt? The goods will be removed from stock again."
+ ],
+ "Очистить все данные": [
+  "Bütün məlumatları sil",
+  "Delete all data"
+ ],
+ "Очистить корзину?": [
+  "Səbət təmizlənsin?",
+  "Clear the cart?"
+ ],
+ "Очистить список приёмки?": [
+  "Qəbul siyahısı təmizlənsin?",
+  "Clear the receipt list?"
+ ],
+ "Ошибка записи — повтор…": [
+  "Yazma xətası — təkrar…",
+  "Write error — retrying…"
+ ],
+ "Пароль администратора": [
+  "Administrator parolu",
+  "Administrator password"
+ ],
+ "Пароль администратора не задан: удаление чеков, возвраты и настройки открыты всем. Добавьте администратора.": [
+  "Administrator parolu təyin olunmayıb: çeklərin silinməsi, qaytarmalar və ayarlar hamıya açıqdır. Administrator əlavə edin.",
+  "No administrator password is set: voiding, returns and settings are open to everyone. Add an administrator."
+ ],
+ "Пароль или PIN": [
+  "Parol və ya PIN",
+  "Password or PIN"
+ ],
+ "Пароль или PIN (мин. 4 символа)": [
+  "Parol və ya PIN (min. 4 simvol)",
+  "Password or PIN (min. 4 characters)"
+ ],
+ "Перевод": [
+  "Köçürmə",
+  "Transfer"
+ ],
+ "Переводом": [
+  "Köçürmə ilə",
+  "By transfer"
+ ],
+ "Перезагрузить": [
+  "Yenidən yüklə",
+  "Reload"
+ ],
+ "Переименовать": [
+  "Adını dəyiş",
+  "Rename"
+ ],
+ "Пересчитайте деньги и введите сумму — программа покажет расхождение.": [
+  "Pulu sayın və məbləği daxil edin — proqram fərqi göstərəcək.",
+  "Count the money and enter the amount — the program will show any difference."
+ ],
+ "Период…": [
+  "Dövr…",
+  "Period…"
+ ],
+ "Печатать «Не является фискальным документом»": [
+  "«Fiskal sənəd deyil» çap edilsin",
+  "Print \"Not a fiscal document\""
+ ],
+ "Печатать чек автоматически после продажи": [
+  "Satışdan sonra çeki avtomatik çap et",
+  "Print the receipt automatically after a sale"
+ ],
+ "Печать чека": [
+  "Çekin çapı",
+  "Receipt printing"
+ ],
+ "Печать этикеток": [
+  "Etiketlərin çapı",
+  "Label printing"
+ ],
+ "По закупочным ценам": [
+  "Alış qiymətləri ilə",
+  "At cost prices"
+ ],
+ "По кассирам": [
+  "Kassirlər üzrə",
+  "By cashier"
+ ],
+ "По категориям": [
+  "Kateqoriyalar üzrə",
+  "By category"
+ ],
+ "По розничным ценам": [
+  "Pərakəndə qiymətlərlə",
+  "At retail prices"
+ ],
+ "По чеку есть возвраты — аннулировать нельзя": [
+  "Çek üzrə qaytarmalar var — ləğv etmək olmaz",
+  "This receipt has returns — it cannot be voided"
+ ],
+ "По этому чеку всё уже возвращено": [
+  "Bu çek üzrə hər şey artıq qaytarılıb",
+  "Everything on this receipt has already been returned"
+ ],
+ "Повторить": [
+  "Təkrarla",
+  "Retry"
+ ],
+ "Погашения долгов наличными": [
+  "Nağd borc ödənişləri",
+  "Cash debt payments"
+ ],
+ "Подпись кассира": [
+  "Kassirin imzası",
+  "Cashier's signature"
+ ],
+ "Подставляется на кассе при выборе клиента": [
+  "Müştəri seçiləndə kassada avtomatik tətbiq olunur",
+  "Applied at the register when the customer is chosen"
+ ],
+ "Подтвердить": [
+  "Təsdiq et",
+  "Confirm"
+ ],
+ "Подтверждение": [
+  "Təsdiq",
+  "Confirmation"
+ ],
+ "Поз.": [
+  "Mövq.",
+  "Items"
+ ],
+ "Позже": [
+  "Sonra",
+  "Later"
+ ],
+ "Поиск по журналу…": [
+  "Jurnalda axtar…",
+  "Search the log…"
+ ],
+ "Поиск по имени или телефону…": [
+  "Ad və ya telefon üzrə axtar…",
+  "Search by name or phone…"
+ ],
+ "Поиск: название, штрихкод, артикул…": [
+  "Axtarış: ad, ştrix-kod, artikul…",
+  "Search: name, barcode, SKU…"
+ ],
+ "Пока нет расходов, изъятий и внесений": [
+  "Hələ xərc, çıxarış və daxilolma yoxdur",
+  "No expenses, withdrawals or deposits yet"
+ ],
+ "Показаны первые {n} из {m}. Уточните поиск.": [
+  "{m} nəticədən ilk {n} göstərilir. Axtarışı dəqiqləşdirin.",
+  "Showing the first {n} of {m}. Refine your search."
+ ],
+ "Показать ещё": [
+  "Daha çox göstər",
+  "Show more"
+ ],
+ "Показывать в «Избранном» на кассе": [
+  "Kassada «Seçilmişlər»də göstər",
+  "Show in \"Favorites\" at the register"
+ ],
+ "Показывать на кассе предупреждение о малом остатке": [
+  "Kassada az qalıq xəbərdarlığını göstər",
+  "Show a low-stock warning at the register"
+ ],
+ "Покупок на": [
+  "Alışların məbləği",
+  "Purchases total"
+ ],
+ "Положили деньги в ящик (размен). Не является продажей.": [
+  "Çekmeceyə pul qoyuldu (xırda pul). Satış deyil.",
+  "Money was put into the drawer (float). Not a sale."
+ ],
+ "Пользователи и безопасность": [
+  "İstifadəçilər və təhlükəsizlik",
+  "Users and security"
+ ],
+ "Пользователь: {n}": [
+  "İstifadəçi: {n}",
+  "User: {n}"
+ ],
+ "Последние 300 записей: вход, смены, цены, скидки, аннулирования, списания.": [
+  "Son 300 qeyd: giriş, növbələr, qiymətlər, endirimlər, ləğvetmələr, silinmələr.",
+  "Last 300 entries: sign-ins, shifts, prices, discounts, voids, write-offs."
+ ],
+ "Последние приёмки": [
+  "Son mal qəbulları",
+  "Recent receipts"
+ ],
+ "Последний чек": [
+  "Son çek",
+  "Last receipt"
+ ],
+ "Последняя закупка": [
+  "Son alış",
+  "Last purchase"
+ ],
+ "Последняя покупка": [
+  "Son alış-veriş",
+  "Last purchase"
+ ],
+ "Последняя приёмка": [
+  "Son mal qəbulu",
+  "Last receipt"
+ ],
+ "Последняя продажа": [
+  "Son satış",
+  "Last sale"
+ ],
+ "Поставщик по умолчанию": [
+  "Susmaya görə təchizatçı",
+  "Default supplier"
+ ],
+ "Поставщик: {n}": [
+  "Təchizatçı: {n}",
+  "Supplier: {n}"
+ ],
+ "Поставщиков пока нет": [
+  "Hələ təchizatçı yoxdur",
+  "No suppliers yet"
+ ],
+ "Постоянные покупатели, скидки и долги": [
+  "Daimi müştərilər, endirimlər və borclar",
+  "Regular customers, discounts and debts"
+ ],
+ "Посчитано": [
+  "Sayılıb",
+  "Counted"
+ ],
+ "Посчитано наличными в ящике, ₼": [
+  "Çekmecədə sayılmış nağd, ₼",
+  "Cash counted in the drawer, ₼"
+ ],
+ "Потенциальная наценка": [
+  "Potensial əlavə",
+  "Potential markup"
+ ],
+ "Потеря / недостача": [
+  "İtki / çatışmazlıq",
+  "Loss / shortage"
+ ],
+ "Прибыль": [
+  "Mənfəət",
+  "Profit"
+ ],
+ "Прибыль после расходов": [
+  "Xərclərdən sonra mənfəət",
+  "Profit after expenses"
+ ],
+ "Применить": [
+  "Tətbiq et",
+  "Apply"
+ ],
+ "Применить инвентаризацию?\nСовпало: {a}\nИзменится: {b}\nНедостача: {l}\nИзлишек: {f}": [
+  "İnventarizasiya tətbiq edilsin?\nÜst-üstə düşür: {a}\nDəyişəcək: {b}\nÇatışmazlıq: {l}\nArtıq: {f}",
+  "Apply the stocktake?\nMatched: {a}\nWill change: {b}\nShortage: {l}\nSurplus: {f}"
+ ],
+ "Принято": [
+  "Qəbul edilib",
+  "Received"
+ ],
+ "Принять": [
+  "Qəbul et",
+  "Receive"
+ ],
+ "Принять {u} шт ({p} поз.) на сумму {s}?": [
+  "{s} məbləğində {u} ədəd ({p} mövq.) qəbul edilsin?",
+  "Receive {u} pcs ({p} items) worth {s}?"
+ ],
+ "Принять на склад": [
+  "Anbara qəbul et",
+  "Receive into stock"
+ ],
+ "Принять товар": [
+  "Mal qəbul et",
+  "Receive goods"
+ ],
+ "Принять этот товар": [
+  "Bu malı qəbul et",
+  "Receive this product"
+ ],
+ "Причина аннулирования": [
+  "Ləğvetmə səbəbi",
+  "Reason for voiding"
+ ],
+ "Приём оплаты: {n}": [
+  "Ödənişin qəbulu: {n}",
+  "Payment received: {n}"
+ ],
+ "Приёмка": [
+  "Mal qəbulu",
+  "Goods receipt"
+ ],
+ "Приёмка {i}": [
+  "Mal qəbulu {i}",
+  "Receipt {i}"
+ ],
+ "Приёмка отменена": [
+  "Mal qəbulu ləğv edildi",
+  "Receipt cancelled"
+ ],
+ "Приёмка товара": [
+  "Malın qəbulu",
+  "Goods receipt"
+ ],
+ "Приёмок пока нет": [
+  "Hələ mal qəbulu yoxdur",
+  "No receipts yet"
+ ],
+ "Пробная печать чека": [
+  "Çekin sınaq çapı",
+  "Test receipt print"
+ ],
+ "Провести": [
+  "Keçir",
+  "Post"
+ ],
+ "Программа сама делает копию базы при запуске и раз в сутки (хранится 14 последних).": [
+  "Proqram işə düşəndə və gündə bir dəfə bazanın nüsxəsini özü yaradır (son 14 saxlanılır).",
+  "The program backs up the database at startup and once a day (the last 14 are kept)."
+ ],
+ "Продажа проведена, но не сохранена на диск! Проверьте индикатор сохранения.": [
+  "Satış keçirildi, lakin diskə saxlanılmadı! Saxlama göstəricisini yoxlayın.",
+  "The sale was completed but not saved to disk! Check the save indicator."
+ ],
+ "Продажа №{n}": [
+  "Satış №{n}",
+  "Sale №{n}"
+ ],
+ "Продажа №{n} проведена": [
+  "Satış №{n} keçirildi",
+  "Sale №{n} completed"
+ ],
+ "Продано в долг": [
+  "Nisyə satılıb",
+  "Sold on credit"
+ ],
+ "Продано штук": [
+  "Satılmış ədəd",
+  "Units sold"
+ ],
+ "Прошлые смены": [
+  "Keçmiş növbələr",
+  "Past shifts"
+ ],
+ "Прошлый месяц": [
+  "Keçən ay",
+  "Last month"
+ ],
+ "Раз в неделю скачивайте JSON и храните на флешке или в облаке — это защита от поломки компьютера.": [
+  "Həftədə bir dəfə JSON yükləyin və fləşdə və ya bulud yaddaşında saxlayın — bu, kompüter sıradan çıxanda qoruyur.",
+  "Download the JSON once a week and keep it on a flash drive or in the cloud — it protects you if the computer breaks."
+ ],
+ "Размен на начало": [
+  "Başlanğıcda xırda pul",
+  "Opening float"
+ ],
+ "Размен, который лежит в ящике. Предлагается остаток после прошлой смены.": [
+  "Çekmecədə olan xırda pul. Əvvəlki növbədən qalan məbləğ təklif olunur.",
+  "The float in the drawer. The balance after the previous shift is suggested."
+ ],
+ "Разница": [
+  "Fərq",
+  "Difference"
+ ],
+ "Разные": [
+  "Müxtəlif",
+  "Misc"
+ ],
+ "Разрешать продажу при нулевом остатке": [
+  "Qalıq sıfır olduqda satışa icazə ver",
+  "Allow selling at zero stock"
+ ],
+ "Распечатать Z-отчёт?": [
+  "Z-hesabat çap edilsin?",
+  "Print the Z-report?"
+ ],
+ "Расход": [
+  "Xərc",
+  "Expense"
+ ],
+ "Расход из кассы": [
+  "Kassadan xərc",
+  "Expense from the drawer"
+ ],
+ "Расходы и изъятия": [
+  "Xərclər və çıxarışlar",
+  "Expenses and withdrawals"
+ ],
+ "Расходы из кассы": [
+  "Kassadan xərclər",
+  "Drawer expenses"
+ ],
+ "Расхождение": [
+  "Fərq",
+  "Discrepancy"
+ ],
+ "Резервные копии": [
+  "Ehtiyat nüsxələr",
+  "Backups"
+ ],
+ "Рекомендуется: тогда видно, сколько денег должно быть в ящике.": [
+  "Tövsiyə olunur: onda çekmecədə nə qədər pul olmalı olduğu görünür.",
+  "Recommended: then you can see how much money should be in the drawer."
+ ],
+ "Роль": [
+  "Rol",
+  "Role"
+ ],
+ "Рулон 40 × 30 мм": [
+  "Rulon 40 × 30 mm",
+  "Roll 40 × 30 mm"
+ ],
+ "Рулон 58 × 40 мм": [
+  "Rulon 58 × 40 mm",
+  "Roll 58 × 40 mm"
+ ],
+ "С долгом": [
+  "Borclu",
+  "With debt"
+ ],
+ "Сбросить": [
+  "Sıfırla",
+  "Reset"
+ ],
+ "Сбросить все введённые количества?": [
+  "Daxil edilmiş bütün saylar sıfırlansın?",
+  "Reset all entered quantities?"
+ ],
+ "Сделать копию сейчас": [
+  "İndi nüsxə yarat",
+  "Back up now"
+ ],
+ "Себестоимость при приёмке": [
+  "Qəbul zamanı maya dəyəri",
+  "Cost at receipt"
+ ],
+ "Сейчас": [
+  "İndi",
+  "Now"
+ ],
+ "Сейчас на складе": [
+  "Hazırda anbarda",
+  "In stock now"
+ ],
+ "Сканировать товар (+1)": [
+  "Məhsulu skan et (+1)",
+  "Scan product (+1)"
+ ],
+ "Сканируйте штрихкод или найдите товар. Пример: 5*штрихкод — сразу 5 штук.": [
+  "Ştrix-kodu skan edin və ya məhsulu tapın. Misal: 5*ştrix-kod — dərhal 5 ədəd.",
+  "Scan a barcode or find a product. Example: 5*barcode — adds 5 at once."
+ ],
+ "Скачать JSON": [
+  "JSON yüklə",
+  "Download JSON"
+ ],
+ "Скидка": [
+  "Endirim",
+  "Discount"
+ ],
+ "Скидка от 0 до 100%": [
+  "Endirim 0-dan 100%-ə qədər",
+  "Discount from 0 to 100%"
+ ],
+ "Склад сейчас": [
+  "Hazırkı anbar",
+  "Stock now"
+ ],
+ "Скопировано — вставьте в WhatsApp или почту": [
+  "Kopyalandı — WhatsApp-a və ya poçta yapışdırın",
+  "Copied — paste into WhatsApp or email"
+ ],
+ "Слишком длинный период для графика по дням": [
+  "Günlük qrafik üçün dövr çox uzundur",
+  "The period is too long for a daily chart"
+ ],
+ "Смена": [
+  "Növbə",
+  "Shift"
+ ],
+ "Смена закрыта": [
+  "Növbə bağlandı",
+  "Shift closed"
+ ],
+ "Смена и касса": [
+  "Növbə və kassa",
+  "Shift and register"
+ ],
+ "Смена не открыта": [
+  "Növbə açılmayıb",
+  "No shift is open"
+ ],
+ "Смена не открыта.": [
+  "Növbə açılmayıb.",
+  "No shift is open."
+ ],
+ "Смена не открыта. Открыть сейчас?": [
+  "Növbə açılmayıb. İndi açılsın?",
+  "No shift is open. Open one now?"
+ ],
+ "Смена уже закрыта": [
+  "Növbə artıq bağlanıb",
+  "The shift is already closed"
+ ],
+ "Смена уже открыта": [
+  "Növbə artıq açılıb",
+  "A shift is already open"
+ ],
+ "Смена этого чека закрыта. Оформите возврат вместо аннулирования.": [
+  "Bu çekin növbəsi bağlanıb. Ləğvetmə əvəzinə qaytarma rəsmiləşdirin.",
+  "This receipt's shift is closed. Process a return instead of voiding."
+ ],
+ "Смена №{n}": [
+  "Növbə №{n}",
+  "Shift №{n}"
+ ],
+ "Смена №{n} открыта": [
+  "Növbə №{n} açıldı",
+  "Shift №{n} opened"
+ ],
+ "Сменить пользователя": [
+  "İstifadəçini dəyiş",
+  "Switch user"
+ ],
+ "Сначала добавьте администратора": [
+  "Əvvəlcə administrator əlavə edin",
+  "Add an administrator first"
+ ],
+ "Сначала назначьте другого администратора": [
+  "Əvvəlcə başqa administrator təyin edin",
+  "Assign another administrator first"
+ ],
+ "Сначала откройте смену": [
+  "Əvvəlcə növbəni açın",
+  "Open a shift first"
+ ],
+ "Создать внутренний штрихкод для печати этикетки": [
+  "Etiket çapı üçün daxili ştrix-kod yarat",
+  "Create an internal barcode for the label"
+ ],
+ "Создать приёмку": [
+  "Mal qəbulu yarat",
+  "Create a receipt"
+ ],
+ "Состав": [
+  "Tərkib",
+  "Contents"
+ ],
+ "Состояние записи в базу данных": [
+  "Verilənlər bazasına yazma vəziyyəti",
+  "Database write status"
+ ],
+ "Сохраняется…": [
+  "Saxlanılır…",
+  "Saving…"
+ ],
+ "Списание": [
+  "Silinmə",
+  "Write-off"
+ ],
+ "Списание / корректировка: {n}": [
+  "Silinmə / korreksiya: {n}",
+  "Write-off / adjustment: {n}"
+ ],
+ "Списания": [
+  "Silinmələr",
+  "Write-offs"
+ ],
+ "Списано в этом месяце (по закупке)": [
+  "Bu ay silinib (alış qiyməti ilə)",
+  "Written off this month (at cost)"
+ ],
+ "Списать / скорректировать": [
+  "Sil / korreksiya et",
+  "Write off / adjust"
+ ],
+ "Списать товар": [
+  "Malı sil",
+  "Write off product"
+ ],
+ "Список пуст. Сканируйте товары или найдите по названию — они появятся здесь.": [
+  "Siyahı boşdur. Məhsulları skan edin və ya adla tapın — onlar burada görünəcək.",
+  "The list is empty. Scan products or search by name — they will appear here."
+ ],
+ "Способ": [
+  "Üsul",
+  "Method"
+ ],
+ "Способы оплаты": [
+  "Ödəniş üsulları",
+  "Payment methods"
+ ],
+ "Спрашивать пароль при запуске (экран входа)": [
+  "İşə salanda parol soruş (giriş ekranı)",
+  "Ask for a password at startup (sign-in screen)"
+ ],
+ "Спрашивать подтверждение перед оплатой": [
+  "Ödənişdən əvvəl təsdiq soruş",
+  "Ask for confirmation before payment"
+ ],
+ "Средневзвешенная": [
+  "Orta çəkili",
+  "Weighted average"
+ ],
+ "Сумма / проценты": [
+  "Məbləğ / faiz",
+  "Amount / percent"
+ ],
+ "Сумма должна быть больше 0 и не больше долга": [
+  "Məbləğ 0-dan böyük və borcdan çox olmamalıdır",
+  "The amount must be greater than 0 and not more than the debt"
+ ],
+ "Сходится ✔": [
+  "Üst-üstə düşür ✔",
+  "Matches ✔"
+ ],
+ "Считайте товар на полках: сканируйте штрихкод (+1 к посчитанному) или вводите количество вручную. Пустое поле = товар не считался и не изменится. Нажмите «Применить» — расхождения запишутся в журнал.": [
+  "Rəflərdəki malları sayın: ştrix-kodu skan edin (sayılana +1) və ya sayı əllə daxil edin. Boş sahə = mal sayılmayıb və dəyişməyəcək. «Tətbiq et» düyməsini basın — fərqlər jurnala yazılacaq.",
+  "Count the goods on the shelves: scan the barcode (+1 to the counted amount) or type the quantity. An empty field = not counted and unchanged. Press \"Apply\" — differences will be written to the log."
+ ],
+ "Такая категория уже есть": [
+  "Belə kateqoriya artıq var",
+  "This category already exists"
+ ],
+ "Такое имя уже есть": [
+  "Belə ad artıq var",
+  "This name already exists"
+ ],
+ "Текст внизу чека": [
+  "Çekin aşağısındakı mətn",
+  "Receipt footer text"
+ ],
+ "Текущая корзина будет заменена. Продолжить?": [
+  "Cari səbət əvəz olunacaq. Davam edilsin?",
+  "The current cart will be replaced. Continue?"
+ ],
+ "Тестер / дегустация": [
+  "Tester / dequstasiya",
+  "Tester / tasting"
+ ],
+ "Товар": [
+  "Məhsul",
+  "Product"
+ ],
+ "Товар вернётся на склад, чек исчезнет из отчётов и долгов.": [
+  "Mal anbara qayıdacaq, çek hesabatlardan və borclardan yox olacaq.",
+  "The goods return to stock; the receipt disappears from reports and debts."
+ ],
+ "Товар не найден": [
+  "Məhsul tapılmadı",
+  "Product not found"
+ ],
+ "Товар принят на склад": [
+  "Mal anbara qəbul edildi",
+  "Goods received into stock"
+ ],
+ "Товар с кодом «{c}» не найден. Создать новый товар?": [
+  "«{c}» kodlu məhsul tapılmadı. Yeni məhsul yaradılsın?",
+  "No product with code \"{c}\". Create a new product?"
+ ],
+ "Товар с кодом «{c}» не найден. Создать?": [
+  "«{c}» kodlu məhsul tapılmadı. Yaradılsın?",
+  "No product with code \"{c}\". Create it?"
+ ],
+ "Товар с таким названием уже есть. Всё равно сохранить?": [
+  "Belə adlı məhsul artıq var. Yenə də saxlanılsın?",
+  "A product with this name already exists. Save anyway?"
+ ],
+ "Товар с таким штрихкодом уже есть": [
+  "Belə ştrix-kodlu məhsul artıq var",
+  "A product with this barcode already exists"
+ ],
+ "Товар: {n}": [
+  "Məhsul: {n}",
+  "Product: {n}"
+ ],
+ "Товары": [
+  "Məhsullar",
+  "Products"
+ ],
+ "Только в наличии": [
+  "Yalnız anbarda olanlar",
+  "In stock only"
+ ],
+ "Только с долгом": [
+  "Yalnız borclular",
+  "With debt only"
+ ],
+ "Топ товаров": [
+  "Ən çox satılan məhsullar",
+  "Top products"
+ ],
+ "Требовать открытую смену для продаж": [
+  "Satış üçün açıq növbə tələb et",
+  "Require an open shift to sell"
+ ],
+ "Требуется администратор": [
+  "Administrator tələb olunur",
+  "Administrator required"
+ ],
+ "Требуется администратор: {r}": [
+  "Administrator tələb olunur: {r}",
+  "Administrator required: {r}"
+ ],
+ "Тёмнее — больше выручки. Подойдёт, чтобы планировать смены.": [
+  "Daha tünd — daha çox gəlir. Növbələri planlaşdırmaq üçün əlverişlidir.",
+  "Darker — more revenue. Handy for planning shifts."
+ ],
+ "У {n} товаров нет штрихкода — на этикетке будет только название и цена. Создайте внутренний штрихкод в карточке товара (кнопка ⚙).": [
+  "{n} məhsulun ştrix-kodu yoxdur — etiketdə yalnız ad və qiymət olacaq. Məhsul kartında daxili ştrix-kod yaradın (⚙ düyməsi).",
+  "{n} products have no barcode — the label will show only the name and price. Create an internal barcode in the product card (⚙ button)."
+ ],
+ "У {n} товаров цена продажи ниже закупки. Продолжить?": [
+  "{n} məhsulun satış qiyməti alış qiymətindən aşağıdır. Davam edilsin?",
+  "{n} products have a sale price below cost. Continue?"
+ ],
+ "У клиента есть история покупок — удалять нельзя": [
+  "Müştərinin alış tarixçəsi var — silmək olmaz",
+  "The customer has a purchase history — it cannot be deleted"
+ ],
+ "У товара есть история движения — он будет скрыт (архив), а не удалён": [
+  "Məhsulun hərəkət tarixçəsi var — o silinməyəcək, arxivə (gizlədiləcək) köçürüləcək",
+  "The product has movement history — it will be archived (hidden), not deleted"
+ ],
+ "УПРАВЛЕНИЕ": [
+  "İDARƏETMƏ",
+  "MANAGEMENT"
+ ],
+ "Убрать": [
+  "Çıxar",
+  "Remove"
+ ],
+ "Удалить / в архив": [
+  "Sil / arxivə",
+  "Delete / archive"
+ ],
+ "Удалить возврат? Товар снова спишется со склада.": [
+  "Qaytarma silinsin? Mal yenidən anbardan silinəcək.",
+  "Delete the return? The goods will be deducted from stock again."
+ ],
+ "Удалить категорию «{c}»?": [
+  "«{c}» kateqoriyası silinsin?",
+  "Delete the category \"{c}\"?"
+ ],
+ "Удалить клиента «{n}»?": [
+  "«{n}» müştərisi silinsin?",
+  "Delete the customer \"{n}\"?"
+ ],
+ "Удалить пользователя «{n}»?": [
+  "«{n}» istifadəçisi silinsin?",
+  "Delete the user \"{n}\"?"
+ ],
+ "Удалить поставщика «{n}»? В старых приёмках название сохранится.": [
+  "«{n}» təchizatçısı silinsin? Köhnə mal qəbullarında ad qalacaq.",
+  "Delete the supplier \"{n}\"? The name stays in old receipts."
+ ],
+ "Удалить товар «{n}»?": [
+  "«{n}» məhsulu silinsin?",
+  "Delete the product \"{n}\"?"
+ ],
+ "Удаляет товары, клиентов, продажи и всю историю. Настройки и пользователи сохраняются. Перед очисткой автоматически создаётся копия.": [
+  "Məhsulları, müştriləri, satışları və bütün tarixçəni silir. Ayarlar və istifadəçilər saxlanılır. Təmizləmədən əvvəl avtomatik nüsxə yaradılır.",
+  "Deletes products, customers, sales and all history. Settings and users are kept. A backup is created automatically before cleaning."
+ ],
+ "Укажите закупочную цену: {n}": [
+  "Alış qiymətini göstərin: {n}",
+  "Enter the cost price: {n}"
+ ],
+ "Укажите имя": [
+  "Adı göstərin",
+  "Enter a name"
+ ],
+ "Укажите количество": [
+  "Sayı göstərin",
+  "Enter a quantity"
+ ],
+ "Укажите количество этикеток": [
+  "Etiketlərin sayını göstərin",
+  "Enter the number of labels"
+ ],
+ "Укажите название": [
+  "Adı göstərin",
+  "Enter a title"
+ ],
+ "Укажите причину": [
+  "Səbəbi göstərin",
+  "Enter a reason"
+ ],
+ "Укажите сумму": [
+  "Məbləği göstərin",
+  "Enter an amount"
+ ],
+ "Укажите цену": [
+  "Qiyməti göstərin",
+  "Enter a price"
+ ],
+ "Файл сохранён в «Загрузки»": [
+  "Fayl «Yüklənmişlər» qovluğunda saxlanıldı",
+  "File saved to \"Downloads\""
+ ],
+ "Фильтр по названию…": [
+  "Ada görə filtr…",
+  "Filter by name…"
+ ],
+ "Формат": [
+  "Format",
+  "Format"
+ ],
+ "Цена продажи": [
+  "Satış qiyməti",
+  "Sale price"
+ ],
+ "Цена продажи ниже закупки. Сохранить?": [
+  "Satış qiyməti alış qiymətindən aşağıdır. Saxlanılsın?",
+  "The sale price is below cost. Save?"
+ ],
+ "Цены указаны с учётом скидки по чеку.": [
+  "Qiymətlər çek üzrə endirim nəzərə alınmaqla göstərilib.",
+  "Prices include the receipt discount."
+ ],
+ "Чек аннулирован": [
+  "Çek ləğv edildi",
+  "Receipt voided"
+ ],
+ "Чек №{n}": [
+  "Çek №{n}",
+  "Receipt №{n}"
+ ],
+ "Чеки": [
+  "Çeklər",
+  "Receipts"
+ ],
+ "Чеков за этот период нет": [
+  "Bu dövr üçün çek yoxdur",
+  "No receipts in this period"
+ ],
+ "Что списать?": [
+  "Nə silinsin?",
+  "What to write off?"
+ ],
+ "Шаблон CSV": [
+  "CSV şablonu",
+  "CSV template"
+ ],
+ "Ширина чековой ленты": [
+  "Çek lentinin eni",
+  "Receipt paper width"
+ ],
+ "Шт": [
+  "Əd.",
+  "Pcs"
+ ],
+ "Штрихкод или название…": [
+  "Ştrix-kod və ya ad…",
+  "Barcode or name…"
+ ],
+ "Экспорт CSV": [
+  "CSV ixrac",
+  "Export CSV"
+ ],
+ "Этикетки": [
+  "Etiketlər",
+  "Labels"
+ ],
+ "Этот год": [
+  "Bu il",
+  "This year"
+ ],
+ "аннулирован": [
+  "ləğv edilib",
+  "voided"
+ ],
+ "аннулирование чека": [
+  "çekin ləğvi",
+  "receipt voided"
+ ],
+ "в т.ч. скидки": [
+  "o cümlədən endirimlər",
+  "incl. discounts"
+ ],
+ "возврат товара": [
+  "malın qaytarılması",
+  "product return"
+ ],
+ "возвраты": [
+  "qaytarmalar",
+  "returns"
+ ],
+ "восстановление копии": [
+  "nüsxənin bərpası",
+  "backup restore"
+ ],
+ "добавление пользователя": [
+  "istifadəçinin əlavə edilməsi",
+  "user added"
+ ],
+ "долг": [
+  "borc",
+  "debt"
+ ],
+ "должн.": [
+  "borc.",
+  "owes"
+ ],
+ "загрузка копии": [
+  "nüsxənin yüklənməsi",
+  "backup loaded"
+ ],
+ "из них в счёт долга": [
+  "onlardan borcun hesabına",
+  "of which against debt"
+ ],
+ "изменение товара": [
+  "məhsulun dəyişdirilməsi",
+  "product edited"
+ ],
+ "изъятие и внесение": [
+  "çıxarış və daxilolma",
+  "withdrawal and deposit"
+ ],
+ "корректировка остатка": [
+  "qalığın korreksiyası",
+  "stock adjustment"
+ ],
+ "маржа": [
+  "marja",
+  "margin"
+ ],
+ "настройки": [
+  "ayarlar",
+  "settings"
+ ],
+ "никогда": [
+  "heç vaxt",
+  "never"
+ ],
+ "оплата": [
+  "ödəniş",
+  "payment"
+ ],
+ "ост.": [
+  "qal.",
+  "stock"
+ ],
+ "открыта": [
+  "açılıb",
+  "opened"
+ ],
+ "отложить": [
+  "təxirə sal",
+  "park"
+ ],
+ "отмена приёмки": [
+  "mal qəbulunun ləğvi",
+  "receipt cancelled"
+ ],
+ "отчёты": [
+  "hesabatlar",
+  "reports"
+ ],
+ "очистка данных": [
+  "məlumatların təmizlənməsi",
+  "data cleared"
+ ],
+ "поз.": [
+  "mövq.",
+  "items"
+ ],
+ "поиск": [
+  "axtarış",
+  "search"
+ ],
+ "прибыль − расходы − списания": [
+  "mənfəət − xərclər − silinmələr",
+  "profit − expenses − write-offs"
+ ],
+ "применение инвентаризации": [
+  "inventarizasiyanın tətbiqi",
+  "stocktake applied"
+ ],
+ "продажи": [
+  "satışlar",
+  "sales"
+ ],
+ "пропущено строк: {e}": [
+  "buraxılmış sətir: {e}",
+  "rows skipped: {e}"
+ ],
+ "скидка выше {p}%": [
+  "endirim {p}%-dən çoxdur",
+  "discount above {p}%"
+ ],
+ "скидок на": [
+  "endirimlərin məbləği",
+  "discounts total"
+ ],
+ "создание товара": [
+  "məhsulun yaradılması",
+  "product created"
+ ],
+ "списание товара": [
+  "malın silinməsi",
+  "product written off"
+ ],
+ "списания по закупке": [
+  "alış qiyməti ilə silinmələr",
+  "write-offs at cost"
+ ],
+ "средний чек": [
+  "orta çek",
+  "average receipt"
+ ],
+ "то, что не объясняется операциями": [
+  "əməliyyatlarla izah olunmayan hissə",
+  "what is not explained by operations"
+ ],
+ "удаление возврата": [
+  "qaytarmanın silinməsi",
+  "return deleted"
+ ],
+ "удаление клиента": [
+  "müştərinin silinməsi",
+  "customer deleted"
+ ],
+ "удаление пользователя": [
+  "istifadəçinin silinməsi",
+  "user deleted"
+ ],
+ "удаление поставщика": [
+  "təchizatçının silinməsi",
+  "supplier deleted"
+ ],
+ "удаление товара": [
+  "məhsulun silinməsi",
+  "product deleted"
+ ],
+ "чеков": [
+  "çek",
+  "receipts"
+ ],
+ "шт": [
+  "əd.",
+  "pcs"
+ ],
+ "— не указан —": [
+  "— göstərilməyib —",
+  "— not specified —"
+ ],
+ "№ накладной": [
+  "Qaimə №",
+  "Invoice №"
+ ],
+ "№ чека, клиент, товар…": [
+  "Çek №, müştəri, məhsul…",
+  "Receipt №, customer, product…"
+ ],
+ "− Возвраты наличными": [
+  "− Nağd qaytarmalar",
+  "− Cash returns"
+ ],
+ "− Расходы и изъятия": [
+  "− Xərclər və çıxarışlar",
+  "− Expenses and withdrawals"
+ ]
+};

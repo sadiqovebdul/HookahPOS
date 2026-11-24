@@ -56,6 +56,18 @@ jobs:
           go test -count=1 ./...
           if ($LASTEXITCODE -ne 0) { throw "Go tests failed" }
 
+      - name: Set up Node.js (for business-logic tests)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test business logic (Node)
+        shell: pwsh
+        run: |
+          node --version
+          node --test tests/js/domain.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "JavaScript tests failed" }
+
       - name: Build HookahPOS.exe (Windows x64)
         shell: pwsh
         env:

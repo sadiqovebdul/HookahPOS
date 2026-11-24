@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -27,7 +28,7 @@ import (
 //go:embed web/*
 var appFiles embed.FS
 
-// version is injected by the build: -ldflags "-X main.version=1.2.0".
+// version is injected by the build: -ldflags "-X main.version=1.3.0".
 var version = "dev"
 
 const (
@@ -42,7 +43,17 @@ const (
 	defaultSettings = `{"rates":{"AZN":1,"USD":1.7,"EUR":1.85}}`
 )
 
-var collections = []string{"products", "customers", "suppliers", "sales", "returns", "payments", "purchases"}
+// Every collection is stored as one row per record: (id, sort_order, JSON payload).
+//
+//	adjustments — stock write-offs, inventory corrections, manual changes
+//	shifts      — cash-register shifts (opening float, cash count, Z-report)
+//	expenses    — cash taken out of / put into the till outside of sales
+//	orders      — purchase orders to suppliers
+//	audit       — who did what (price changes, discounts, deletions, logins)
+var collections = []string{
+	"products", "customers", "suppliers", "sales", "returns", "payments", "purchases",
+	"adjustments", "shifts", "expenses", "orders", "audit",
+}
 
 // app owns the database and the folder where the database and its backups live.
 type app struct {
@@ -351,12 +362,59 @@ func (a *app) saveState(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------- web server
 
-var staticFiles = map[string]struct{ name, contentType string }{
-	"/":                   {"web/HookahPOS.html", "text/html; charset=utf-8"},
-	"/HookahPOS.html":     {"web/HookahPOS.html", "text/html; charset=utf-8"},
-	"/HookahPOS_Icon.ico": {"web/HookahPOS_Icon.ico", "image/x-icon"},
-	"/favicon.ico":        {"web/HookahPOS_Icon.ico", "image/x-icon"},
-	"/Товары_шаблон.csv":  {"web/Товары_шаблон.csv", "text/csv; charset=utf-8"},
+var contentTypes = map[string]string{
+	".html":  "text/html; charset=utf-8",
+	".js":    "text/javascript; charset=utf-8",
+	".mjs":   "text/javascript; charset=utf-8",
+	".css":   "text/css; charset=utf-8",
+	".csv":   "text/csv; charset=utf-8",
+	".json":  "application/json; charset=utf-8",
+	".svg":   "image/svg+xml",
+	".png":   "image/png",
+	".jpg":   "image/jpeg",
+	".ico":   "image/x-icon",
+	".woff2": "font/woff2",
+	".txt":   "text/plain; charset=utf-8",
+}
+
+// serveStatic serves any file embedded under web/. The content types are fixed here
+// because Go would otherwise ask the Windows registry, which can say text/plain for .js.
+func serveStatic(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.NotFound(w, r)
+		return
+	}
+	p := r.URL.Path
+	switch p {
+	case "/":
+		p = "/HookahPOS.html"
+	case "/favicon.ico":
+		p = "/HookahPOS_Icon.ico"
+	}
+	if path.Clean(p) != p || strings.Contains(p, "\\") {
+		http.NotFound(w, r)
+		return
+	}
+	name := strings.TrimPrefix(p, "/")
+	if name == "" || strings.HasPrefix(path.Base(name), ".") {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := appFiles.ReadFile("web/" + name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	ctype, ok := contentTypes[strings.ToLower(path.Ext(name))]
+	if !ok {
+		ctype = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	if r.Method == http.MethodHead {
+		return
+	}
+	_, _ = w.Write(data)
 }
 
 func allowedHost(host string) bool {
@@ -409,20 +467,11 @@ func (a *app) handler() http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		file, ok := staticFiles[r.URL.Path]
-		if !ok || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
-			http.NotFound(w, r)
-			return
-		}
-		data, err := appFiles.ReadFile(file.name)
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", file.contentType)
-		_, _ = w.Write(data)
-	})
+	mux.HandleFunc("/api/sync", a.syncState)
+	mux.HandleFunc("/api/backups", a.backupsHandler)
+	mux.HandleFunc("/api/backups/restore", a.restoreHandler)
+	mux.HandleFunc("/api/info", a.infoHandler)
+	mux.HandleFunc("/", serveStatic)
 	return guard(mux)
 }
 
@@ -477,7 +526,16 @@ func (a *app) backupIfDue(force bool) error {
 	if !force && !newest.IsZero() && time.Since(newest) < backupMinAge {
 		return nil
 	}
-	final := filepath.Join(dir, "HookahPOS_"+time.Now().Format("20060102_150405")+".db")
+	// Never overwrite an existing copy: two backups within one second get distinct names.
+	stamp := time.Now()
+	final := filepath.Join(dir, "HookahPOS_"+stamp.Format("20060102_150405")+".db")
+	for {
+		if _, statErr := os.Stat(final); statErr != nil {
+			break
+		}
+		stamp = stamp.Add(time.Second)
+		final = filepath.Join(dir, "HookahPOS_"+stamp.Format("20060102_150405")+".db")
+	}
 	tmp := final + ".tmp"
 	_ = os.Remove(tmp)
 	if _, err := a.db.Exec(`VACUUM INTO ?`, tmp); err != nil {

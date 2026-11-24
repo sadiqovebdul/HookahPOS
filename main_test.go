@@ -282,3 +282,164 @@ func TestBackupCreatesRestorableCopyAndPrunes(t *testing.T) {
 		t.Fatalf("after pruning want %d backups, got %d", backupKeep, len(left))
 	}
 }
+
+func syncReq(h http.Handler, rev int64, body string) *httptest.ResponseRecorder {
+	return do(h, http.MethodPost, "/api/sync", body, map[string]string{
+		"Content-Type": "application/json",
+		"X-Rev":        strconv.FormatInt(rev, 10),
+	})
+}
+
+func TestIncrementalSync(t *testing.T) {
+	_, h := newTestApp(t)
+	post(h, 0, sample)
+
+	// Add a product, change another, delete the customer, write a shift — one request.
+	rec := syncReq(h, 1, `{
+	  "upsert": {
+	    "products": [{"id":"p3","name":"Уголь кокосовый"},{"id":"p1","name":"Кальян классик 2","price":15}],
+	    "shifts": [{"id":"sh1","openedAt":"2026-01-01T10:00:00Z","float":50}]
+	  },
+	  "delete": {"customers": ["c1"]}
+	}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("sync: %d %s", rec.Code, rec.Body.String())
+	}
+	s := get(t, h)
+	if s.Rev != 2 {
+		t.Fatalf("rev = %d, want 2", s.Rev)
+	}
+	var products []map[string]any
+	_ = json.Unmarshal(s.Data["products"], &products)
+	if len(products) != 3 {
+		t.Fatalf("want 3 products, got %v", products)
+	}
+	// order is stable: p1 keeps its position, the new one is appended
+	if products[0]["id"] != "p1" || products[0]["name"] != "Кальян классик 2" || products[2]["id"] != "p3" {
+		t.Fatalf("order/content wrong: %v", products)
+	}
+	var customers, shifts []any
+	_ = json.Unmarshal(s.Data["customers"], &customers)
+	_ = json.Unmarshal(s.Data["shifts"], &shifts)
+	if len(customers) != 0 || len(shifts) != 1 {
+		t.Fatalf("customers=%v shifts=%v", customers, shifts)
+	}
+	// untouched data survives
+	var sales []any
+	_ = json.Unmarshal(s.Data["sales"], &sales)
+	if len(sales) != 1 {
+		t.Fatalf("sales must survive an incremental sync: %v", sales)
+	}
+}
+
+func TestSyncConflictAndValidation(t *testing.T) {
+	_, h := newTestApp(t)
+	post(h, 0, sample)
+	if rec := syncReq(h, 0, `{"upsert":{"products":[{"id":"x"}]}}`); rec.Code != http.StatusConflict {
+		t.Fatalf("stale sync: got %d, want 409", rec.Code)
+	}
+	bad := map[string]string{
+		"unknown table":   `{"upsert":{"users; DROP TABLE products":[{"id":"x"}]}}`,
+		"unknown delete":  `{"delete":{"sqlite_master":["x"]}}`,
+		"no id":           `{"upsert":{"products":[{"name":"n"}]}}`,
+		"empty delete id": `{"delete":{"products":[""]}}`,
+		"not json":        `{{`,
+		"bad settings":    `{"settings":"x"}`,
+	}
+	for name, body := range bad {
+		if code := syncReq(h, 1, body).Code; code != http.StatusBadRequest {
+			t.Errorf("%s: got %d, want 400", name, code)
+		}
+	}
+	if s := get(t, h); s.Rev != 1 {
+		t.Fatalf("rev changed after rejected syncs: %d", s.Rev)
+	}
+	if rec := do(h, http.MethodPost, "/api/sync", `{}`, map[string]string{"Content-Type": "application/json"}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing rev: %d", rec.Code)
+	}
+}
+
+func TestSyncSettingsAndNewCollections(t *testing.T) {
+	_, h := newTestApp(t)
+	rec := syncReq(h, 0, `{"settings":{"storeName":"Дым"},"upsert":{"audit":[{"id":"a1","what":"login"}],"expenses":[{"id":"e1","amount":5}],"adjustments":[{"id":"j1","qty":-1}],"orders":[{"id":"o1"}]}}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("first sync on an empty DB: %d %s", rec.Code, rec.Body.String())
+	}
+	s := get(t, h)
+	var settings map[string]any
+	_ = json.Unmarshal(s.Data["settings"], &settings)
+	if settings["storeName"] != "Дым" {
+		t.Fatalf("settings: %v", settings)
+	}
+	for _, name := range []string{"audit", "expenses", "adjustments", "orders"} {
+		var rows []any
+		_ = json.Unmarshal(s.Data[name], &rows)
+		if len(rows) != 1 {
+			t.Errorf("%s: %v", name, rows)
+		}
+	}
+}
+
+func TestBackupListCreateRestore(t *testing.T) {
+	a, h := newTestApp(t)
+	post(h, 0, sample)
+
+	rec := do(h, http.MethodPost, "/api/backups", `{}`, map[string]string{"Content-Type": "application/json"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create backup: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Backups []backupInfo `json:"backups"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	if len(created.Backups) != 1 {
+		t.Fatalf("backups after create: %+v", created.Backups)
+	}
+	name := created.Backups[0].Name
+
+	// Change data after the backup, then restore.
+	syncReq(h, 1, `{"upsert":{"products":[{"id":"zz","name":"Лишний"}]},"delete":{"sales":["s1"]}}`)
+	rec = do(h, http.MethodPost, "/api/backups/restore", `{"name":"`+name+`"}`, map[string]string{"Content-Type": "application/json"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restore: %d %s", rec.Code, rec.Body.String())
+	}
+	s := get(t, h)
+	var products, sales []map[string]any
+	_ = json.Unmarshal(s.Data["products"], &products)
+	_ = json.Unmarshal(s.Data["sales"], &sales)
+	if len(products) != 2 || len(sales) != 1 {
+		t.Fatalf("restore did not bring back the data: products=%v sales=%v", products, sales)
+	}
+	if s.Rev <= 2 {
+		t.Fatalf("restore must bump the revision (was %d) so other windows reload", s.Rev)
+	}
+	// A safety copy of the pre-restore state was taken.
+	if list, _ := a.listBackups(); len(list) < 1 {
+		t.Fatalf("no safety backup: %v", list)
+	}
+	// The restore left a working database: writes still work with the new rev.
+	if rec := syncReq(h, s.Rev, `{"upsert":{"products":[{"id":"after","name":"Ok"}]}}`); rec.Code != http.StatusOK {
+		t.Fatalf("write after restore: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Path traversal and junk names are refused.
+	for _, bad := range []string{`../HookahPOS.db`, `HookahPOS_1.db`, `..\\x.db`, `HookahPOS_20000101_000000.db`} {
+		rec := do(h, http.MethodPost, "/api/backups/restore", `{"name":"`+bad+`"}`, map[string]string{"Content-Type": "application/json"})
+		if rec.Code == http.StatusOK {
+			t.Errorf("restore of %q must fail", bad)
+		}
+	}
+}
+
+func TestInfoAndStaticTree(t *testing.T) {
+	_, h := newTestApp(t)
+	rec := do(h, http.MethodGet, "/api/info", "", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"version"`) {
+		t.Fatalf("info: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, bad := range []string{"/web/HookahPOS.html", "/../main.go", "/.git", "//etc/passwd", "/js/"} {
+		if rec := do(h, http.MethodGet, bad, "", nil); rec.Code == http.StatusOK {
+			t.Errorf("%s must not be served", bad)
+		}
+	}
+}
