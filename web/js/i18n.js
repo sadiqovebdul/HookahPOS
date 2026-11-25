@@ -56,8 +56,15 @@ export function fmtDate(v) {
 export function fmtTime(v) {
   const d = new Date(v);
   if (isNaN(d)) return "—";
-  return new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" }).format(d);
+  return new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
 }
+const AZ_MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+const AZ_DAYS = ["Bazar", "Bazar ertəsi", "Çərşənbə axşamı", "Çərşənbə", "Cümə axşamı", "Cümə", "Şənbə"];
+
+/** Header line: weekday, date and the current time, e.g. "Çərşənbə, 25 noyabr 2026 · 16:20". */
 export function fmtLongDate(d = new Date()) {
-  return new Intl.DateTimeFormat(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(d);
+  const time = fmtTime(d);
+  if (lang === "az") return `${AZ_DAYS[d.getDay()]}, ${d.getDate()} ${AZ_MONTHS[d.getMonth()]} ${d.getFullYear()} · ${time}`;
+  const date = new Intl.DateTimeFormat(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(d);
+  return `${date.charAt(0).toLocaleUpperCase(locale())}${date.slice(1)} · ${time}`;
 }

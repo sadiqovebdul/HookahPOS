@@ -133,7 +133,7 @@ async function boot() {
   setInterval(() => {
     const el = $("#todayLabel");
     if (el) el.textContent = fmtLongDate();
-  }, 60000);
+  }, 10000);
 }
 
 boot().catch((e) => {

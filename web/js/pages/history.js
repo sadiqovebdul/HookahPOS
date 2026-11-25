@@ -52,16 +52,10 @@ function returnsTab() {
   return `<div class="toolbar">${rangeSelect()}</div><div class="panel tablewrap"><table><thead><tr><th>${esc(t("Дата"))}</th><th>${esc(t("Чек"))}</th><th>${esc(t("Товары"))}</th><th class="num">${esc(t("Возврат"))}</th><th>${esc(t("Способ"))}</th><th>${esc(t("Причина"))}</th><th></th></tr></thead><tbody>${list.length ? list.map((r) => `<tr><td>${esc(fmtDateTime(r.date))}</td><td>№${esc(r.saleNumber)}</td><td>${esc((r.lines || []).map((l) => `${l.name} ×${l.qty}`).join(", "))}</td><td class="num"><b>${money(r.refundAzn)}</b>${r.debtReductionAzn > 0 ? `<div class="muted" style="font-size:11px">${esc(t("из них в счёт долга"))}: ${money(r.debtReductionAzn)}</div>` : ""}</td><td>${esc(r.debtReductionAzn >= r.refundAzn ? t("В счёт долга") : M[r.refundMethod || "cash"])}</td><td>${esc(r.reason || "")}</td><td><button class="small danger" data-delret="${r.id}">× ${esc(t("Удалить"))}</button></td></tr>`).join("") : `<tr><td colspan="7" class="empty">${esc(t("Возвратов за этот период нет"))}</td></tr>`}</tbody></table></div>`;
 }
 
-function auditTab() {
-  const q = norm(st.q);
-  const list = db.audit.filter((a) => !q || norm(`${a.action} ${a.details} ${a.user}`).includes(q)).slice().reverse().slice(0, 300);
-  return `<div class="toolbar"><input id="hq" class="searchbox" placeholder="${esc(t("Поиск по журналу…"))}" value="${esc(st.q)}"><span class="muted">${esc(t("Последние 300 записей: вход, смены, цены, скидки, аннулирования, списания."))}</span></div><div class="panel tablewrap"><table><thead><tr><th>${esc(t("Время"))}</th><th>${esc(t("Кто"))}</th><th>${esc(t("Действие"))}</th><th>${esc(t("Детали"))}</th></tr></thead><tbody>${list.length ? list.map((a) => `<tr><td>${esc(fmtDateTime(a.at))}</td><td>${esc(a.user || "—")}</td><td><span class="pill">${esc(a.action)}</span></td><td>${esc(a.details || "")}</td></tr>`).join("") : `<tr><td colspan="4" class="empty">—</td></tr>`}</tbody></table></div>`;
-}
-
 function render() {
-  const items = [{ id: "sales", label: t("Чеки") }, { id: "returns", label: t("Возвраты") }, ...(isCashier() ? [] : [{ id: "audit", label: t("Журнал действий") }])];
+  const items = [{ id: "sales", label: t("Чеки") }, { id: "returns", label: t("Возвраты") }];
   if (!items.some((i) => i.id === st.tab)) st.tab = "sales";
-  return `${head(t("Продажи и возвраты"), t("История чеков, возвраты и аннулирование"))}${tabs(items, st.tab)}<div id="hBody">${{ sales: salesTab, returns: returnsTab, audit: auditTab }[st.tab]()}</div>`;
+  return `${head(t("Продажи и возвраты"), t("История чеков, возвраты и аннулирование"))}${tabs(items, st.tab)}<div id="hBody">${{ sales: salesTab, returns: returnsTab }[st.tab]()}</div>`;
 }
 
 function openSale(s) {
@@ -126,7 +120,7 @@ function mount(root) {
   on(root, "change", "#hFrom", (el) => { st.from = el.value || dayKey(); rerender(); });
   on(root, "change", "#hTo", (el) => { st.to = el.value || dayKey(); rerender(); });
   on(root, "change", "#hStatus", (el) => { st.status = el.value; rerender(); });
-  on(root, "input", "#hq", (el) => { st.q = el.value; st.limit = 100; const p = el.selectionStart; document.getElementById("hBody").innerHTML = { sales: salesTab, returns: returnsTab, audit: auditTab }[st.tab](); const n = document.getElementById("hq"); n.focus(); n.setSelectionRange(p, p); });
+  on(root, "input", "#hq", (el) => { st.q = el.value; st.limit = 100; const p = el.selectionStart; document.getElementById("hBody").innerHTML = { sales: salesTab, returns: returnsTab }[st.tab](); const n = document.getElementById("hq"); n.focus(); n.setSelectionRange(p, p); });
   on(root, "click", "[data-act]", (el) => {
     if (el.dataset.act === "more") { st.limit += 200; rerender(); }
     else if (el.dataset.act === "export") {

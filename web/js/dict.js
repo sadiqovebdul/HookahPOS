@@ -453,7 +453,7 @@ export const DICT = {
   "The file has no product rows"
  ],
  "Валюта по умолчанию": [
-  "Susmaya görə valyuta",
+  "Valyuta (standart olaraq)",
   "Default currency"
  ],
  "Введите CLEAN для подтверждения": [
@@ -553,7 +553,7 @@ export const DICT = {
   "The whole amount is recorded as the customer's debt."
  ],
  "Всё в порядке: ничего не заканчивается. Минимальный остаток задаётся в карточке товара (по умолчанию — в настройках).": [
-  "Hər şey qaydasındadır: heç nə qurtarmır. Minimum qalıq məhsul kartında təyin olunur (susmaya görə — ayarlarda).",
+  "Hər şey qaydasındadır: heç nə qurtarmır. Minimum qalıq məhsul kartında təyin olunur (standart olaraq — ayarlarda).",
   "All good: nothing is running out. The minimum stock is set in the product card (default — in settings)."
  ],
  "Всё время": [
@@ -865,7 +865,7 @@ export const DICT = {
   "Cashier"
  ],
  "Кассиры видят только кассу, товары и клиентов; отчёты, настройки и цены закупки скрыты.": [
-  "Kassirlər yalnız kassanı, məhsulları və müştriləri görür; hesabatlar, ayarlar və alış qiymətləri gizlədilir.",
+  "Kassirlər yalnız kassanı, məhsulları və müştəriləri görür; hesabatlar, ayarlar və alış qiymətləri gizlədilir.",
   "Cashiers see only the register, products and customers; reports, settings and cost prices are hidden."
  ],
  "Категории товаров": [
@@ -965,7 +965,7 @@ export const DICT = {
   "Margin"
  ],
  "Мин. остаток по умолчанию": [
-  "Susmaya görə min. qalıq",
+  "Minimum qalıq (standart olaraq)",
   "Default minimum stock"
  ],
  "Минимальный остаток": [
@@ -1189,7 +1189,7 @@ export const DICT = {
   "Operation"
  ],
  "Оплата по умолчанию": [
-  "Susmaya görə ödəniş",
+  "Ödəniş üsulu (standart olaraq)",
   "Default payment"
  ],
  "Оплата принята": [
@@ -1249,7 +1249,7 @@ export const DICT = {
   "Open shift"
  ],
  "Отложить": [
-  "Təxirə sal",
+  "Ləğv et",
   "Park"
  ],
  "Отменить": [
@@ -1465,7 +1465,7 @@ export const DICT = {
   "Last sale"
  ],
  "Поставщик по умолчанию": [
-  "Susmaya görə təchizatçı",
+  "Təchizatçı (standart olaraq)",
   "Default supplier"
  ],
  "Поставщик: {n}": [
@@ -1709,7 +1709,7 @@ export const DICT = {
   "Scan a barcode or find a product. Example: 5*barcode — adds 5 at once."
  ],
  "Скачать JSON": [
-  "JSON yüklə",
+  "JSON endir",
   "Download JSON"
  ],
  "Скидка": [
@@ -2017,7 +2017,7 @@ export const DICT = {
   "Delete the product \"{n}\"?"
  ],
  "Удаляет товары, клиентов, продажи и всю историю. Настройки и пользователи сохраняются. Перед очисткой автоматически создаётся копия.": [
-  "Məhsulları, müştriləri, satışları və bütün tarixçəni silir. Ayarlar və istifadəçilər saxlanılır. Təmizləmədən əvvəl avtomatik nüsxə yaradılır.",
+  "Məhsulları, müştəriləri, satışları və bütün tarixçəni silir. Ayarlar və istifadəçilər saxlanılır. Təmizləmədən əvvəl avtomatik nüsxə yaradılır.",
   "Deletes products, customers, sales and all history. Settings and users are kept. A backup is created automatically before cleaning."
  ],
  "Укажите закупочную цену: {n}": [
@@ -2205,7 +2205,7 @@ export const DICT = {
   "opened"
  ],
  "отложить": [
-  "təxirə sal",
+  "ləğv et",
   "park"
  ],
  "отмена приёмки": [
