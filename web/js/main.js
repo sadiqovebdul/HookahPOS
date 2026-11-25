@@ -93,7 +93,8 @@ function bindChrome() {
 setBeforeGo(async (id) => {
   if (ADMIN_PAGES.has(id)) {
     if (isCashier()) return false;
-    if (hasAdmin() && !isAdmin()) return requireAdmin(id === "reports" ? t("отчёты") : t("настройки"));
+    if (id === "settings") return id === currentPage() || requireAdmin(t("настройки"), { fresh: true }); // password on every entry
+    if (hasAdmin() && !isAdmin()) return requireAdmin(t("отчёты"));
   }
   return true;
 });

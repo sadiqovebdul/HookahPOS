@@ -57,11 +57,13 @@ async function tryVerify(user, secret) {
 
 /**
  * Gate for sensitive actions. Passes when an admin is signed in, when no admin has been
- * configured yet, or after the admin password was typed (valid for 3 minutes).
+ * configured yet, or after the admin password was typed (valid for 3 minutes). With {fresh:true} the
+ * password is asked every time.
  */
-export async function requireAdmin(reason = "") {
-  if (isAdmin() || !hasAdmin()) return true;
-  if (Date.now() < session.elevatedUntil) return true;
+export async function requireAdmin(reason = "", { fresh = false } = {}) {
+  if (!hasAdmin()) return true;
+  // fresh: always ask (used when opening Settings), even for a signed-in admin and even right after a previous entry.
+  if (!fresh && (isAdmin() || Date.now() < session.elevatedUntil)) return true;
   const secret = await promptBox(t("Пароль администратора"), {
     type: "password",
     title: reason ? t("Требуется администратор: {r}", { r: reason }) : t("Требуется администратор"),
@@ -106,7 +108,9 @@ export function loginScreen() {
         }
       };
       box.querySelector("#loginGo").onclick = go;
-      input.onkeydown = (e) => e.key === "Enter" && go();
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") go();
+      });
     };
     draw();
   });
