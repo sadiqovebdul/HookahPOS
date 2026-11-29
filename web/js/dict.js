@@ -1,5 +1,45 @@
 // Русский текст — ключ. [азербайджанский, английский]. Нет записи — показывается русский.
 export const DICT = {
+ "Кальяны": [
+  "Qəlyanlar",
+  "Hookahs"
+ ],
+ "Колбы": [
+  "Kolbalar",
+  "Vases"
+ ],
+ "Чаши": [
+  "Başlıqlar",
+  "Bowls"
+ ],
+ "Шланги и мундштуки": [
+  "Şlanqlar və ağızlıqlar",
+  "Hoses & mouthpieces"
+ ],
+ "Табак": [
+  "Tütün",
+  "Tobacco"
+ ],
+ "Угли": [
+  "Kömür",
+  "Charcoal"
+ ],
+ "Фольга и аксессуары": [
+  "Folqa və aksesuarlar",
+  "Foil & accessories"
+ ],
+ "Щипцы и инструменты": [
+  "Maşa və alətlər",
+  "Tongs & tools"
+ ],
+ "Жидкости и смеси": [
+  "Mayelər və qarışıqlar",
+  "Liquids & mixes"
+ ],
+ "Прочее": [
+  "Digər",
+  "Other"
+ ],
  "Артикул": [
   "Kod",
   "SKU"

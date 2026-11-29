@@ -28,7 +28,7 @@ import (
 //go:embed web/*
 var appFiles embed.FS
 
-// version is injected by the build: -ldflags "-X main.version=1.3.2".
+// version is injected by the build: -ldflags "-X main.version=1.3.3".
 var version = "dev"
 
 const (

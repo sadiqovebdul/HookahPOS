@@ -223,3 +223,32 @@ test("reorder list uses per-product minimum and default supplier", () => {
   const list = D.reorderList();
   assert.ok(list.find((r) => r.product.id === "a" && r.supplierId === "s1" && r.qty >= 1));
 });
+
+test("partial returns never cancel more debt than the receipt itself had", () => {
+  fresh();
+  // the customer owes 100 from an unrelated old sale, and 50 from this one (paid 50 cash of 100)
+  D.openShift(0, "x");
+  store.put("sales", { id: "old", number: "00001", date: new Date().toISOString(), lines: [], grossAzn: 100, discountAzn: 0, totalAzn: 100, paidAzn: 0, debtAzn: 100, customerId: "c1", shiftId: null, payments: [] });
+  store.put("products", { id: "p100", name: "Дорогой", price: 50, cost: 1, stock: 10, active: true });
+  const { sale } = D.createSale({ lines: [{ productId: "p100", qty: 2 }], tender: { cash: 50 }, customerId: "c1" });
+  assert.equal(sale.debtAzn, 50);
+  const r1 = D.createReturn(sale, [{ productId: "p100", qty: 1 }]);
+  assert.equal(r1.ret.refundAzn, 50);
+  assert.equal(r1.ret.debtReductionAzn, 50); // the receipt's own debt goes first
+  const r2 = D.createReturn(sale, [{ productId: "p100", qty: 1 }]);
+  assert.equal(r2.ret.debtReductionAzn, 0); // nothing left to cancel for this receipt: cash goes back
+  assert.equal(r2.ret.cashRefundAzn, 50);
+  assert.equal(D.debtOf("c1"), 100); // the unrelated old debt is untouched
+});
+
+test("recently received goods are not 'dead stock'", () => {
+  fresh();
+  store.put("products", { id: "n", name: "Новинка", price: 5, cost: 2, stock: 0, active: true });
+  D.receiveGoods({ lines: [{ productId: "n", qty: 4, cost: 2 }] });
+  assert.ok(!D.deadStock(30).some((x) => x.product.id === "n"));
+  // goods of 100 days ago with no sales are dead
+  const old = store.get("products", "a");
+  assert.ok(D.deadStock(30).some((x) => x.product.id === "a"));
+  assert.equal(D.deadStock(30).find((x) => x.product.id === "a").lastSale, 0);
+  assert.ok(old);
+});

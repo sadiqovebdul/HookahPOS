@@ -43,7 +43,8 @@ function saveParked() {
 }
 
 const curMode = () => state.mode || db.settings.defaultPaymentMethod || "cash";
-const curCur = () => state.currency || db.settings.defaultCurrency || "AZN";
+// Foreign currency only makes sense for cash; card, transfer, split and debt are always in AZN.
+const curCur = () => (curMode() === "cash" ? state.currency || db.settings.defaultCurrency || "AZN" : "AZN");
 const rateOf = (c) => Number(db.settings.rates?.[c]) || 1;
 
 export function categoryList() {
@@ -122,7 +123,7 @@ function catalogHtml() {
   const prods = activeProducts();
   const cats = categoryList().filter((c) => prods.some((p) => p.category === c));
   const hasFav = prods.some((p) => p.favorite);
-  const chips = [["*", t("Все")], ...(hasFav ? [["★", "★ " + t("Избранное")]] : []), ...cats.map((c) => [c, c])];
+  const chips = [["*", t("Все")], ...(hasFav ? [["★", "★ " + t("Избранное")]] : []), ...cats.map((c) => [c, t(c)])];
   return `<div class="scanrow"><input id="scanInput" class="searchbox" placeholder="▣  ${esc(t("Штрихкод или название товара…"))}" autocomplete="off" value="${esc(state.q)}"><button class="primary" data-act="scan-go">${esc(t("Найти"))}</button></div>
 <div class="catchips">${chips.map(([id, label]) => `<button data-cat="${esc(id)}" class="${state.cat === id ? "active" : ""}">${esc(label)}</button>`).join("")}</div><div id="tiles">${tilesHtml()}</div>`;
 }
@@ -154,7 +155,7 @@ function tilesHtml() {
       const stock = Number(p.stock) || 0;
       const cls = stock <= 0 ? "out" : stock <= minOf(p) ? "low" : "";
       const n = inCart.get(p.id);
-      return `<button class="producttile ${cls}" data-add="${p.id}">${p.favorite ? '<span class="star">★</span>' : ""}<span class="pname">${esc(p.name)}</span><span class="pmeta">${esc(p.category || "")}${p.category ? " · " : ""}${esc(t("ост."))} <b>${stock}</b>${n ? ` · <b>🛒${n}</b>` : ""}</span><span class="price">${money(p.price)}</span></button>`;
+      return `<button class="producttile ${cls}" data-add="${p.id}">${p.favorite ? '<span class="star">★</span>' : ""}<span class="pname">${esc(p.name)}</span><span class="pmeta">${esc(p.category ? t(p.category) : "")}${p.category ? " · " : ""}${esc(t("ост."))} <b>${stock}</b>${n ? ` · <b>🛒${n}</b>` : ""}</span><span class="price">${money(p.price)}</span></button>`;
     })
     .join("")}</div>${all.length > LIMIT ? `<div class="muted" style="margin-top:10px;font-size:12px">${esc(t("Показаны первые {n} из {m}. Уточните поиск.", { n: LIMIT, m: all.length }))}</div>` : ""}`;
 }
@@ -274,7 +275,18 @@ async function scan(raw) {
   }
 }
 
+let paying = false;
 async function pay() {
+  if (paying) return; // F9 pressed twice / double click must not create two receipts
+  paying = true;
+  try {
+    await payInner();
+  } finally {
+    paying = false;
+  }
+}
+
+async function payInner() {
   const info = cartInfo();
   if (!info.lines.length) return;
   const s = db.settings;
@@ -316,7 +328,6 @@ async function pay() {
   const { sale } = res;
   if (res.oversold) audit("oversell", "№" + sale.number);
   if (info.pct >= 30) audit("big_discount", `№${sale.number}: ${fmtNum(info.pct, 0)}%`);
-  const saved = await import("../store.js").then((m) => m.save());
   state.lastSaleId = sale.id;
   state.cart = [];
   state.discountValue = "";
@@ -325,6 +336,7 @@ async function pay() {
   state.mode = null;
   state.currency = null;
   rerender();
+  const saved = await import("../store.js").then((m) => m.save());
   if (!saved) toast(t("Продажа проведена, но не сохранена на диск! Проверьте индикатор сохранения."), "bad");
   if (sale.changeAzn > 0 || sale.debtAzn > 0) await saleDone(sale);
   else toast(t("Продажа №{n} проведена", { n: sale.number }));

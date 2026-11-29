@@ -269,7 +269,8 @@ export function createReturn(sale, items, { method = "cash", reason = "", user =
   const refund = Math.round(before * ratio);
   // Debt first: money that the customer still owes for this very sale is cancelled before cash goes out.
   const owed = sale.customerId ? cents(debtOf(sale.customerId)) : 0;
-  const debtRed = Math.min(refund, owed, cents(sale.debtAzn));
+  const alreadyCancelled = db.returns.filter((r) => r.saleId === sale.id).reduce((a, r) => a + cents(r.debtReductionAzn), 0);
+  const debtRed = Math.max(0, Math.min(refund, owed, cents(sale.debtAzn) - alreadyCancelled));
   const shift = currentShift();
   const ret = {
     id: uid(), date: nowIso(), saleId: sale.id, saleNumber: sale.number, customerId: sale.customerId || null, lines,
@@ -597,9 +598,20 @@ export function deadStock(days) {
     const t = new Date(s.date).getTime();
     for (const l of s.lines) if ((last.get(l.productId) || 0) < t) last.set(l.productId, t);
   }
+  // A product that was received (or corrected upwards) recently has not had a chance to sell yet.
+  for (const r of db.purchases) {
+    const t = new Date(r.date).getTime();
+    if ((last.get(r.productId) || 0) < t) last.set(r.productId, t);
+  }
+  const lastSale = new Map();
+  for (const s of db.sales) {
+    if (s.voided) continue;
+    const t = new Date(s.date).getTime();
+    for (const l of s.lines) if ((lastSale.get(l.productId) || 0) < t) lastSale.set(l.productId, t);
+  }
   return activeProducts()
     .filter((p) => (Number(p.stock) || 0) > 0 && (last.get(p.id) || 0) < limit)
-    .map((p) => ({ product: p, lastSale: last.get(p.id) || 0, frozen: (Number(p.stock) || 0) * (p.cost || 0) }))
+    .map((p) => ({ product: p, lastSale: lastSale.get(p.id) || 0, frozen: (Number(p.stock) || 0) * (p.cost || 0) }))
     .sort((a, b) => b.frozen - a.frozen);
 }
 

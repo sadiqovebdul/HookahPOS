@@ -73,7 +73,7 @@ function listTab() {
   const cats = categoryList();
   const totalUnits = all.reduce((a, p) => a + (Number(p.stock) || 0), 0);
   return `<div class="toolbar"><input id="pq" class="searchbox" style="min-width:260px" placeholder="${esc(t("Поиск: название, штрихкод, артикул…"))}" value="${esc(st.q)}" autocomplete="off">
-<select id="pcat" class="searchbox"><option value="*">${esc(t("Все категории"))}</option>${cats.map((c) => `<option ${st.cat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="—" ${st.cat === "—" ? "selected" : ""}>${esc(t("Без категории"))}</option></select>
+<select id="pcat" class="searchbox"><option value="*">${esc(t("Все категории"))}</option>${cats.map((c) => `<option value="${esc(c)}" ${st.cat === c ? "selected" : ""}>${esc(t(c))}</option>`).join("")}<option value="—" ${st.cat === "—" ? "selected" : ""}>${esc(t("Без категории"))}</option></select>
 <select id="pfilter" class="searchbox">${[["all", t("Все в наличии и нет")], ["stock", t("Только в наличии")], ["low", t("Заканчиваются")], ["out", t("Нет в наличии")], ["archived", t("Архив")]].map(([v, l]) => `<option value="${v}" ${st.filter === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
 <span class="muted">${all.length} ${esc(t("поз."))} · ${totalUnits} ${esc(t("шт"))}</span><span class="grow"></span>
 <button data-act="labels">🏷 ${esc(t("Этикетки"))}${st.selected.size ? ` (${st.selected.size})` : ""}</button>
@@ -83,7 +83,7 @@ ${isCashier() ? "" : `<button data-act="import">⇧ ${esc(t("Импорт CSV"))
       ? shown.map((p) => {
           const stock = Number(p.stock) || 0;
           const pillKind = stock <= 0 ? "red" : stock <= minOf(p) ? "amber" : "green";
-          return `<tr><td><input type="checkbox" data-sel="${p.id}" ${st.selected.has(p.id) ? "checked" : ""}></td><td><b>${esc(p.name)}</b>${p.favorite ? ' <span style="color:#e0a526">★</span>' : ""}${p.brand ? `<div class="muted" style="font-size:11px">${esc(p.brand)}</div>` : ""}</td><td class="mono">${esc(p.barcode || "—")}</td><td>${esc(p.category || "—")}</td><td class="num">${money(p.price)}</td>${hideCost ? "" : `<td class="num">${money(p.cost)}</td>`}<td class="num"><span class="pill ${pillKind}">${stock}</span></td><td><div class="actions"><button class="small" data-edit="${p.id}">${esc(t("Изменить"))}</button><button class="small" data-recv="${p.id}" title="${esc(t("Принять этот товар"))}">📥</button><button class="small" data-adj="${p.id}" title="${esc(t("Списать / скорректировать"))}">±</button><button class="small ghost" data-hist="${p.id}" title="${esc(t("История движения"))}">⇄</button>${isCashier() ? "" : `<button class="small danger" data-delp="${p.id}" title="${esc(t("Удалить / в архив"))}">×</button>`}</div></td></tr>`;
+          return `<tr><td><input type="checkbox" data-sel="${p.id}" ${st.selected.has(p.id) ? "checked" : ""}></td><td><b>${esc(p.name)}</b>${p.favorite ? ' <span style="color:#e0a526">★</span>' : ""}${p.brand ? `<div class="muted" style="font-size:11px">${esc(p.brand)}</div>` : ""}</td><td class="mono">${esc(p.barcode || "—")}</td><td>${esc(p.category ? t(p.category) : "—")}</td><td class="num">${money(p.price)}</td>${hideCost ? "" : `<td class="num">${money(p.cost)}</td>`}<td class="num"><span class="pill ${pillKind}">${stock}</span></td><td><div class="actions"><button class="small" data-edit="${p.id}">${esc(t("Изменить"))}</button><button class="small" data-recv="${p.id}" title="${esc(t("Принять этот товар"))}">📥</button><button class="small" data-adj="${p.id}" title="${esc(t("Списать / скорректировать"))}">±</button><button class="small ghost" data-hist="${p.id}" title="${esc(t("История движения"))}">⇄</button>${isCashier() ? "" : `<button class="small danger" data-delp="${p.id}" title="${esc(t("Удалить / в архив"))}">×</button>`}</div></td></tr>`;
         }).join("")
       : `<tr><td colspan="8" class="empty">${esc(db.products.length ? t("Ничего не найдено") : t("Товаров пока нет. Добавьте первый товар."))}</td></tr>`
   }</tbody></table></div>${all.length > shown.length ? `<div style="text-align:center;margin-top:12px"><button data-act="more">${esc(t("Показать ещё"))} (${all.length - shown.length})</button></div>` : ""}`;
@@ -193,7 +193,7 @@ function inventoryTab() {
   let diffUnits = 0;
   for (const [id, c] of st.inv.counts) diffUnits += int(c) - (get("products", id)?.stock || 0);
   return `<div class="notice" style="margin-bottom:12px">${esc(t("Считайте товар на полках: сканируйте штрихкод (+1 к посчитанному) или вводите количество вручную. Пустое поле = товар не считался и не изменится. Нажмите «Применить» — расхождения запишутся в журнал."))}</div>
-<div class="toolbar"><input id="iScan" class="searchbox" style="min-width:280px;height:42px" placeholder="▣  ${esc(t("Сканировать товар (+1)"))}" autocomplete="off"><input id="iq" class="searchbox" placeholder="${esc(t("Фильтр по названию…"))}" value="${esc(st.inv.q)}"><select id="icat" class="searchbox"><option value="*">${esc(t("Все категории"))}</option>${categoryList().map((c) => `<option ${st.inv.cat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select><span class="grow"></span><span class="muted">${esc(t("Посчитано"))}: ${counted}</span><button data-act="inv-reset" ${counted ? "" : "disabled"}>${esc(t("Сбросить"))}</button><button class="primary" data-act="inv-apply" ${counted ? "" : "disabled"}>✔ ${esc(t("Применить"))}</button></div>
+<div class="toolbar"><input id="iScan" class="searchbox" style="min-width:280px;height:42px" placeholder="▣  ${esc(t("Сканировать товар (+1)"))}" autocomplete="off"><input id="iq" class="searchbox" placeholder="${esc(t("Фильтр по названию…"))}" value="${esc(st.inv.q)}"><select id="icat" class="searchbox"><option value="*">${esc(t("Все категории"))}</option>${categoryList().map((c) => `<option value="${esc(c)}" ${st.inv.cat === c ? "selected" : ""}>${esc(t(c))}</option>`).join("")}</select><span class="grow"></span><span class="muted">${esc(t("Посчитано"))}: ${counted}</span><button data-act="inv-reset" ${counted ? "" : "disabled"}>${esc(t("Сбросить"))}</button><button class="primary" data-act="inv-apply" ${counted ? "" : "disabled"}>✔ ${esc(t("Применить"))}</button></div>
 <div class="panel tablewrap"><table><thead><tr><th>${esc(t("Товар"))}</th><th>${esc(t("Штрихкод"))}</th><th class="num">${esc(t("В программе"))}</th><th>${esc(t("Посчитано"))}</th><th class="num">${esc(t("Разница"))}</th></tr></thead><tbody>${shown.length ? shown.map((p) => { const c = st.inv.counts.get(p.id); const d = c === undefined || c === "" ? null : int(c) - p.stock; return `<tr id="inv_${p.id}"><td><b>${esc(p.name)}</b></td><td class="mono">${esc(p.barcode || "")}</td><td class="num">${p.stock}</td><td><input class="cell" data-ic="${p.id}" value="${c === undefined ? "" : esc(c)}" style="width:80px"></td><td class="num">${d === null ? "" : `<span class="pill ${d === 0 ? "green" : d < 0 ? "red" : "amber"}">${d > 0 ? "+" : ""}${d}</span>`}</td></tr>`; }).join("") : `<tr><td colspan="5" class="empty">${esc(t("Ничего не найдено"))}</td></tr>`}</tbody></table></div>${list.length > shown.length ? `<div style="text-align:center;margin-top:12px"><button data-act="inv-more">${esc(t("Показать ещё"))} (${list.length - shown.length})</button></div>` : ""}`;
 }
 
@@ -326,13 +326,14 @@ async function importCsv(file) {
     const r = rows[i];
     const get_ = (k) => (col[k] >= 0 ? String(r[col[k]] ?? "").trim() : "");
     const n = (k, dflt) => { const raw = get_(k).replace(/\s/g, "").replace(",", "."); return raw === "" ? dflt : Number(raw); };
-    const name = get_("name"), price = n("price", NaN), cost = n("cost", 0), stock = n("stock", 0), minStock = n("minStock", "");
-    if (!name || !Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(stock) || stock < 0) { errors.push(i + 1); continue; }
+    // Missing column or empty cell = "not provided": existing products keep their stock/cost, new ones start at 0.
+    const name = get_("name"), price = n("price", NaN), cost = n("cost", null), stock = n("stock", null), minStock = n("minStock", "");
+    if (!name || !Number.isFinite(price) || price < 0 || (cost !== null && !(Number.isFinite(cost) && cost >= 0)) || (stock !== null && !(Number.isFinite(stock) && stock >= 0))) { errors.push(i + 1); continue; }
     const barcode = get_("barcode");
     const sig = barcode ? "b:" + barcode : "n:" + name.toLowerCase();
     if (seen.has(sig)) { errors.push(i + 1); continue; }
     seen.add(sig);
-    prepared.push({ name, barcode, category: get_("category"), price, cost, stock: Math.floor(stock), sku: get_("sku"), brand: get_("brand"), minStock: minStock === "" ? "" : Math.max(0, Math.floor(minStock)) });
+    prepared.push({ name, barcode, category: get_("category"), price, cost: cost === null ? undefined : cost, stock: stock === null ? undefined : Math.floor(stock), sku: get_("sku"), brand: get_("brand"), minStock: minStock === "" ? "" : Math.max(0, Math.floor(minStock)) });
   }
   if (!prepared.length) return toast(t("В файле нет подходящих строк"), "bad");
   const find = (x) => (x.barcode && db.products.find((y) => (y.barcode || "") === x.barcode)) || db.products.find((y) => y.name.trim().toLowerCase() === x.name.toLowerCase());
@@ -345,11 +346,11 @@ async function importCsv(file) {
       for (const k of Object.keys(rest)) if (rest[k] !== "" && rest[k] !== undefined) p[k] = rest[k];
       p.active = true;
       put("products", p);
-      if (stock !== p.stock) adjustStock(p, stock - p.stock, { reason: "inventory", kind: "inventory", note: "CSV", user: userName() });
+      if (stock !== undefined && stock !== p.stock) adjustStock(p, stock - p.stock, { reason: "inventory", kind: "inventory", note: "CSV", user: userName() });
     } else {
       const cats = db.settings.categories;
       if (x.category && !cats.includes(x.category)) { cats.push(x.category); (await import("../store.js")).touchSettings(); }
-      put("products", { id: uid(), ...x, active: true });
+      put("products", { id: uid(), ...x, cost: x.cost ?? 0, stock: x.stock ?? 0, active: true });
     }
   }
   audit("csv_import", `${prepared.length} / err ${errors.length}`);
@@ -489,6 +490,8 @@ function invScan(input) {
   const cur = st.inv.counts.get(p.id);
   st.inv.counts.set(p.id, String((cur === undefined || cur === "" ? 0 : int(cur)) + 1));
   st.inv.q = ""; st.inv.cat = "*";
+  const pos = invList().findIndex((x) => x.id === p.id);
+  if (pos >= st.inv.limit) st.inv.limit = pos + 1;
   rerender();
   const row = document.getElementById("inv_" + p.id);
   row?.scrollIntoView({ block: "center" });

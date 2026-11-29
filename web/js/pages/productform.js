@@ -10,7 +10,7 @@ import { printLabels, LABEL_LAYOUTS } from "../print.js";
 function categoryOptions(selected) {
   const cats = db.settings.categories.slice();
   if (selected && !cats.includes(selected)) cats.push(selected);
-  return `<option value="">—</option>${cats.map((c) => `<option ${c === selected ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="__new">＋ ${esc(t("Новая категория…"))}</option>`;
+  return `<option value="">—</option>${cats.map((c) => `<option value="${esc(c)}" ${c === selected ? "selected" : ""}>${esc(t(c))}</option>`).join("")}<option value="__new">＋ ${esc(t("Новая категория…"))}</option>`;
 }
 
 /** Returns the saved product, or null when cancelled. */
@@ -21,7 +21,7 @@ export async function productDialog(product, preset = {}) {
   const suppliers = db.suppliers.slice().sort((a, b) => a.name.localeCompare(b.name));
   const body = `<div class="formgrid">
 <div class="field wide"><label>${esc(t("Название"))} *</label><input id="fName" value="${esc(p.name || "")}" maxlength="120"></div>
-<div class="field"><label>${esc(t("Штрихкод"))}</label><div style="display:flex;gap:6px"><input id="fBarcode" value="${esc(p.barcode || "")}" maxlength="40"><button type="button" id="genBarcode" title="${esc(t("Создать внутренний штрихкод для печати этикетки"))}">⚙</button></div></div>
+<div class="field"><label>${esc(t("Штрихкод"))}</label><div data-noenter style="display:flex;gap:6px"><input id="fBarcode" value="${esc(p.barcode || "")}" maxlength="40"><button type="button" id="genBarcode" title="${esc(t("Создать внутренний штрихкод для печати этикетки"))}">⚙</button></div></div>
 <div class="field"><label>${esc(t("Артикул"))}</label><input id="fSku" value="${esc(p.sku || "")}" maxlength="40"></div>
 <div class="field"><label>${esc(t("Категория"))}</label><select id="fCat">${categoryOptions(p.category)}</select></div>
 <div class="field"><label>${esc(t("Бренд / производитель"))}</label><input id="fBrand" value="${esc(p.brand || "")}" maxlength="60"></div>

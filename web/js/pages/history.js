@@ -78,9 +78,9 @@ async function returnDialog(s) {
     body: `<div class="tablewrap"><table><thead><tr><th>${esc(t("Товар"))}</th><th class="num">${esc(t("Цена"))}</th><th class="num">${esc(t("Можно вернуть"))}</th><th>${esc(t("Вернуть"))}</th></tr></thead><tbody>${avail.map((l) => `<tr><td>${esc(l.name)}</td><td class="num">${money((cents(l.priceAzn) * ratio) / 100)}</td><td class="num">${l.can}</td><td><input class="cell" data-rq="${l.productId}" data-max="${l.can}" data-price="${l.priceAzn}" value="0" style="width:70px"></td></tr>`).join("")}</tbody></table></div>${s.discountAzn > 0 ? `<div class="hint muted" style="margin-top:6px">${esc(t("Цены указаны с учётом скидки по чеку."))}</div>` : ""}<div class="formgrid" style="margin-top:12px"><div class="field"><label>${esc(t("Вернуть деньги"))}</label><select id="rMethod"><option value="cash">${esc(t("Наличными"))}</option><option value="card">${esc(t("На карту"))}</option><option value="transfer">${esc(t("Переводом"))}</option></select></div><div class="field"><label>${esc(t("Причина"))}</label><input id="rReason" maxlength="120"></div></div><div id="rSum" class="notice" style="margin-top:12px">${esc(t("К возврату"))}: <b>${money(0)}</b></div>`,
     onOpen: (box) => {
       box.addEventListener("input", () => {
-        let sum = 0;
-        box.querySelectorAll("[data-rq]").forEach((i) => { sum += Math.round(cents(i.dataset.price) * Math.max(0, int(i.value)) * ratio); });
-        box.querySelector("#rSum").innerHTML = `${esc(t("К возврату"))}: <b>${money(sum / 100)}</b>`;
+        let before = 0;
+        box.querySelectorAll("[data-rq]").forEach((i) => { before += Math.round(cents(i.dataset.price) * Math.max(0, int(i.value))); });
+        box.querySelector("#rSum").innerHTML = `${esc(t("К возврату"))}: <b>${money(Math.round(before * ratio) / 100)}</b>`;
       });
     },
     onOk: async (box) => {
