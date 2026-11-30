@@ -173,7 +173,7 @@ function cartHtml() {
   const lines = info.lines.length
     ? info.lines
         .map(
-          ({ p, qty, priceAzn, changed }) => `<div class="cartline"><div><div class="cartname">${esc(p.name)}</div><div class="cartdetail"><button class="linkbtn" data-pr="${p.id}" title="${esc(t("Изменить цену"))}" style="${changed ? "font-weight:800;color:var(--amber, #b7791f)" : ""}">${money(priceAzn)} ✎</button>${changed ? ` <s class="muted">${money(p.price)}</s>` : ""} × ${qty} = <b>${money((cents(priceAzn) * qty) / 100)}</b> · ${esc(t("ост."))} ${p.stock}</div><button class="linkbtn" data-rm="${p.id}">${esc(t("Убрать"))}</button></div><div class="qtybox"><button data-q="${p.id}" data-d="-1">−</button><input data-qi="${p.id}" value="${qty}" inputmode="numeric" aria-label="${esc(t("Количество"))}"><button data-q="${p.id}" data-d="1">+</button></div></div>`,
+          ({ p, qty, priceAzn, changed }) => `<div class="cartline"><div><div class="cartname">${esc(p.name)}</div><div class="cartdetail"><button class="linkbtn" data-pr="${p.id}" title="${esc(t("Изменить цену"))}" style="${changed ? "font-weight:800;color:var(--amber, #b7791f)" : ""}">${money(priceAzn)} ✎</button>${changed ? ` <s class="muted">${money(p.price)}</s> <span class="pill ${priceAzn < p.price ? "green" : "amber"}">${priceAzn < p.price ? "−" : "+"}${fmtNum(Math.abs(Math.round((1 - priceAzn / (p.price || 1)) * 1000) / 10), 1)}%</span>` : ""} × ${qty} = <b>${money((cents(priceAzn) * qty) / 100)}</b> · ${esc(t("ост."))} ${p.stock}</div><button class="linkbtn" data-rm="${p.id}">${esc(t("Убрать"))}</button></div><div class="qtybox"><button data-q="${p.id}" data-d="-1">−</button><input data-qi="${p.id}" value="${qty}" inputmode="numeric" aria-label="${esc(t("Количество"))}"><button data-q="${p.id}" data-d="1">+</button></div></div>`,
         )
         .join("")
     : `<div class="empty">${esc(t("Корзина пока пуста"))}</div>`;
@@ -380,13 +380,16 @@ function mount(root) {
     const p = c && get("products", c.productId);
     if (!p) return;
     const cur = Number.isFinite(c.price) ? c.price : p.price;
-    const raw = await promptBox(t("Новая цена за 1 шт, ₼"), { title: p.name, value: String(cur), hint: t("Обычная цена: {p}. Пустое поле или обычная цена — вернуть как в каталоге.", { p: money(p.price) }), ok: t("Применить") });
+    const raw = await promptBox(t("Новая цена за 1 шт, ₼ — или скидка: 10% / -2"), { title: p.name, value: String(cur), hint: t("Обычная цена: {p}. «15» — новая цена, «10%» — скидка 10%, «-2» — минус 2 ₼ с цены. Пусто — вернуть как в каталоге.", { p: money(p.price) }), ok: t("Применить") });
     if (raw === null || raw === undefined) return;
     const txt = String(raw).trim();
     if (txt === "") { delete c.price; refreshCart(); refreshTiles(); $("#scanInput")?.focus(); return; }
-    const v = num(txt);
-    if (!Number.isFinite(v) || v < 0) return toast(t("Неверная цена"), "bad");
-    const nv = Math.round(v * 100) / 100;
+    // "10%" = discount in percent, "-2" = minus 2 ₼ per unit, "15" = the new unit price
+    const pct = /^-?\s*\d+([.,]\d+)?\s*%$/.test(txt);
+    const minus = !pct && /^-\s*\d/.test(txt);
+    const v = pct ? num(txt.replace("%", "").replace("-", "")) : num(txt.replace("-", ""));
+    if (!Number.isFinite(v) || v < 0 || (pct && v > 100)) return toast(t("Неверная цена"), "bad");
+    const nv = Math.max(0, Math.round((pct ? p.price * (1 - v / 100) : minus ? p.price - v : v) * 100) / 100);
     if (nv === p.price) { delete c.price; }
     else {
       // a cashier may raise the price freely, but may lower it only within the discount limit; a deeper cut needs the administrator

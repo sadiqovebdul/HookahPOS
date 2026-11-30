@@ -134,6 +134,8 @@ async function boot() {
   bindChrome();
   installCashHotkeys(currentPage);
   await go("cash");
+  // A second backup folder that stopped working must not go unnoticed.
+  fetch("/api/info").then((r) => r.json()).then((i) => { if (i.extra?.dir && i.extra.lastError) toast(t("Копия в папку не создана") + ": " + i.extra.lastError, "bad"); }).catch(() => {});
   setInterval(() => {
     const el = $("#todayLabel");
     if (el) el.textContent = fmtLongDate();

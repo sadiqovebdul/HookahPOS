@@ -103,6 +103,12 @@ function applyState(data) {
   }
 }
 
+/** Fills the in-memory database from a ready snapshot (read-only phone page: nothing is ever saved from it). */
+export function loadSnapshot(data, newRev = 0) {
+  rev = Number(newRev) || 0;
+  applyState(data);
+}
+
 /** Loads the database. Returns {ok:true} or {ok:false, error}. Never falls back to
  *  writing browser storage over SQLite: if reading fails the UI must stop. */
 export async function load() {

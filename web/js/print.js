@@ -49,7 +49,7 @@ export function receiptHtml(sale) {
   const cust = sale.customerId ? get("customers", sale.customerId) : null;
   const L = METHOD_LABEL();
   const lines = sale.lines
-    .map((l) => `<div class="row"><span class="n">${esc(l.name)}<br><span class="sm muted">${l.qty} × ${moneyPlain(l.priceAzn)}</span></span><b>${moneyPlain((cents(l.priceAzn) * l.qty) / 100)}</b></div>`)
+    .map((l) => `<div class="row"><span class="n">${esc(l.name)}<br><span class="sm muted">${l.qty} × ${moneyPlain(l.priceAzn)}${l.listPriceAzn && l.listPriceAzn > l.priceAzn ? ` (−${Math.round((1 - l.priceAzn / l.listPriceAzn) * 100)}%)` : ""}</span></span><b>${moneyPlain((cents(l.priceAzn) * l.qty) / 100)}</b></div>`)
     .join("");
   const pays = salePayments(sale)
     .map((p) => `<div class="row"><span>${esc(L[p.method] || p.method)}</span><span>${moneyPlain(p.amountAzn)} AZN</span></div>`)

@@ -5,6 +5,7 @@ import { modal, toast, confirmBox, promptBox, head, on } from "../ui.js";
 import { register, rerender } from "../router.js";
 import { users, hasAdmin, userDialog, audit, requireAdmin, session } from "../auth.js";
 import { printReceipt } from "../print.js";
+import { extraHtml, loadExtra, mountExtra } from "./settings_extra.js";
 
 let info = null;
 let backups = null;
@@ -43,6 +44,7 @@ function render() {
   const s = db.settings;
   const U = users();
   queueMicrotask(loadBackups);
+  queueMicrotask(loadExtra);
   return `${head(t("Настройки"), "HookahPOS " + (info?.version || ""))}
 <div class="grid cols2">
 <section class="panel pad"><h3 style="margin-top:0">${esc(t("Магазин и чек"))}</h3><div class="grid">${field("sStore", t("Название магазина"), s.storeName, 'maxlength="60"')}${field("sAddr", t("Адрес"), s.storeAddress, 'maxlength="100"')}${field("sPhone", t("Телефон"), s.storePhone, 'maxlength="40"')}${field("sTax", t("VÖEN (налоговый номер)"), s.storeTaxId, 'maxlength="20"')}${field("sFoot", t("Текст внизу чека"), s.receiptFooter, 'maxlength="100"')}<div class="field"><label>${esc(t("Ширина чековой ленты"))}</label><select id="sPaper"><option value="80" ${s.paperWidth == 80 ? "selected" : ""}>80 мм</option><option value="58" ${s.paperWidth == 58 ? "selected" : ""}>58 мм</option></select></div>${check("sNonFiscal", t("Печатать «Не является фискальным документом»"), s.receiptNonFiscal, t("В Азербайджане продажи с оплатой наличными/картой обычно требуют контрольно-кассового аппарата, подключённого к налоговой. Эта программа его не заменяет."))}${check("sAutoPrint", t("Печатать чек автоматически после продажи"), s.autoPrintReceipt)}<div class="actions"><button data-act="test-print">🖨 ${esc(t("Пробная печать чека"))}</button></div></div></section>
@@ -50,6 +52,7 @@ function render() {
 <section class="panel pad"><h3 style="margin-top:0">${esc(t("Категории товаров"))}</h3><div class="actions" style="margin-bottom:10px">${s.categories.map((c) => `<span class="pill" style="padding:6px 10px">${esc(t(c))} <button class="linkbtn" data-catren="${esc(c)}" title="${esc(t("Переименовать"))}">✎</button> <button class="linkbtn" style="color:var(--red)" data-catdel="${esc(c)}" title="${esc(t("Удалить"))}">×</button></span>`).join("")}</div><button data-act="cat-add">＋ ${esc(t("Добавить категорию"))}</button></section>
 <section class="panel pad"><h3 style="margin-top:0">${esc(t("Пользователи и безопасность"))}</h3>${U.length ? `<div class="tablewrap"><table><tbody>${U.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${u.role === "admin" ? `<span class="pill green">${esc(t("Администратор"))}</span>` : `<span class="pill">${esc(t("Кассир"))}</span>`}</td><td><div class="actions"><button class="small" data-uedit="${u.id}">${esc(t("Изменить"))}</button><button class="small danger" data-udel="${u.id}">×</button></div></td></tr>`).join("")}</tbody></table></div>` : `<div class="notice warn">${esc(t("Пароль администратора не задан: удаление чеков, возвраты и настройки открыты всем. Добавьте администратора."))}</div>`}<div class="actions" style="margin:12px 0"><button class="primary" data-act="user-add">＋ ${esc(t("Добавить пользователя"))}</button></div>${check("sLogin", t("Спрашивать пароль при запуске (экран входа)"), s.loginRequired, t("Кассиры видят только кассу, товары и клиентов; отчёты, настройки и цены закупки скрыты."))}<div class="muted" style="font-size:12px">${esc(t("Администратор подтверждает чувствительные действия паролем. Пароли хранятся только в виде хэша."))}</div></section>
 <section class="panel pad"><h3 style="margin-top:0">${esc(t("Резервные копии"))}</h3><p class="muted" style="margin-top:0">${esc(t("Программа сама делает копию базы при запуске и раз в сутки (хранится 14 последних)."))}</p><div id="backupBox">${backupHtml()}</div><div class="actions" style="margin-top:12px"><button class="primary" data-act="backup-now">⛁ ${esc(t("Сделать копию сейчас"))}</button><button data-act="json-export">⇩ ${esc(t("Скачать JSON"))}</button><button data-act="json-import">⇧ ${esc(t("Загрузить JSON"))}</button><input type="file" id="jsonFile" accept=".json,application/json" class="hidden"></div><div class="muted" style="font-size:12px;margin-top:8px">${esc(t("Раз в неделю скачивайте JSON и храните на флешке или в облаке — это защита от поломки компьютера."))}</div></section>
+${extraHtml()}
 <section class="panel pad" style="grid-column:1/-1"><h3 style="margin-top:0">${esc(t("Журнал действий"))}</h3><div class="toolbar"><input id="auditQ" class="searchbox" placeholder="${esc(t("Поиск по журналу…"))}" value="${esc(auditQ)}"><span class="muted">${esc(t("Последние 300 записей: вход, смены, цены, скидки, аннулирования, списания."))}</span></div><div class="tablewrap" style="max-height:340px"><table><thead><tr><th>${esc(t("Время"))}</th><th>${esc(t("Кто"))}</th><th>${esc(t("Действие"))}</th><th>${esc(t("Детали"))}</th></tr></thead><tbody id="auditBody">${auditRows()}</tbody></table></div></section>
 <section class="panel pad"><h3 style="margin-top:0">${esc(t("Опасная зона"))}</h3><p class="muted" style="margin-top:0">${esc(t("Удаляет товары, клиентов, продажи и всю историю. Настройки и пользователи сохраняются. Перед очисткой автоматически создаётся копия."))}</p><button class="danger" data-act="wipe">${esc(t("Очистить все данные"))}</button></section>
 </div>`;
@@ -62,6 +65,7 @@ function setting(fn) {
 }
 
 function mount(root) {
+  mountExtra(root);
   const text = (id, key, trim = true) => on(root, "change", "#" + id, (el) => setting((s) => (s[key] = trim ? el.value.trim() : el.value)));
   text("sStore", "storeName"); text("sAddr", "storeAddress"); text("sPhone", "storePhone"); text("sTax", "storeTaxId"); text("sFoot", "receiptFooter");
   on(root, "change", "#sPaper", (el) => setting((s) => (s.paperWidth = Number(el.value))));

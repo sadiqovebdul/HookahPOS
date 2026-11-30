@@ -44,3 +44,11 @@ func showError(title, text string) {
 	const mbIconError = 0x10
 	syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), mbIconError)
 }
+
+// startInstaller runs the Inno Setup installer silently and detached from this process,
+// so it keeps running after HookahPOS.exe exits. /RESTARTAPP=1 makes it start the new version.
+func startInstaller(path string) error {
+	cmd := exec.Command(path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/RESTARTAPP=1")
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000008 | 0x00000200} // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+	return cmd.Start()
+}

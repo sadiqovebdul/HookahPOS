@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -28,7 +29,7 @@ import (
 //go:embed web/*
 var appFiles embed.FS
 
-// version is injected by the build: -ldflags "-X main.version=1.3.5".
+// version is injected by the build: -ldflags "-X main.version=1.4.0".
 var version = "dev"
 
 const (
@@ -59,6 +60,16 @@ var collections = []string{
 type app struct {
 	db  *sql.DB
 	dir string
+
+	// extras.go: settings kept outside the database, state of the extra backup folder,
+	// the optional phone (LAN) server and the shutdown request used by the updater.
+	mu          sync.Mutex
+	cfg         config
+	extra       extraStatus
+	mobile      *http.Server
+	mobileErr   string
+	mobileFails map[string]*failBucket
+	quit        chan struct{}
 }
 
 // dataDir returns %APPDATA%\HookahPOS (or HOOKAHPOS_DATA_DIR, used by tests).
@@ -167,23 +178,14 @@ func currentRev(q interface {
 	return rev, err
 }
 
-func (a *app) getState(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	// A single read transaction gives a consistent snapshot of all tables.
+// readState reads every table in one transaction (a consistent snapshot).
+// total==0 means "empty database / first launch".
+func (a *app) readState() (state map[string]json.RawMessage, rev int64, total int, err error) {
 	tx, err := a.db.Begin()
 	if err != nil {
-		log.Printf("getState begin: %v", err)
-		http.Error(w, "database read failed", http.StatusInternalServerError)
-		return
+		return nil, 0, 0, err
 	}
 	defer tx.Rollback()
-	readFail := func(e error) {
-		log.Printf("getState: %v", e)
-		http.Error(w, "database read failed", http.StatusInternalServerError)
-	}
 
 	// Scan into a string: modernc SQLite returns TEXT as string, which database/sql
 	// cannot store into json.RawMessage directly.
@@ -191,51 +193,58 @@ func (a *app) getState(w http.ResponseWriter, r *http.Request) {
 	err = tx.QueryRow(`SELECT payload FROM app_settings WHERE id=1`).Scan(&settingsRaw)
 	hasSettings := err == nil
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		readFail(err)
-		return
+		return nil, 0, 0, err
 	}
 	settings := json.RawMessage(defaultSettings)
 	if hasSettings && json.Valid([]byte(settingsRaw)) {
 		settings = json.RawMessage(settingsRaw)
 	}
-	state := map[string]json.RawMessage{"settings": settings}
-	total := 0
+	state = map[string]json.RawMessage{"settings": settings}
 	if hasSettings {
 		total++
 	}
 	for _, table := range collections {
-		rows, err := tx.Query(`SELECT payload FROM ` + table + ` ORDER BY sort_order`)
-		if err != nil {
-			readFail(err)
-			return
+		rows, qerr := tx.Query(`SELECT payload FROM ` + table + ` ORDER BY sort_order`)
+		if qerr != nil {
+			return nil, 0, 0, qerr
 		}
 		values := make([]json.RawMessage, 0)
 		for rows.Next() {
 			var raw string
-			if err := rows.Scan(&raw); err != nil {
+			if serr := rows.Scan(&raw); serr != nil {
 				rows.Close()
-				readFail(err)
-				return
+				return nil, 0, 0, serr
 			}
 			values = append(values, json.RawMessage(raw))
 		}
-		if err := rows.Err(); err != nil {
+		if rerr := rows.Err(); rerr != nil {
 			rows.Close()
-			readFail(err)
-			return
+			return nil, 0, 0, rerr
 		}
 		rows.Close()
-		encoded, err := json.Marshal(values)
-		if err != nil {
-			readFail(err)
-			return
+		encoded, merr := json.Marshal(values)
+		if merr != nil {
+			return nil, 0, 0, merr
 		}
 		state[table] = encoded
 		total += len(values)
 	}
-	rev, err := currentRev(tx)
+	rev, err = currentRev(tx)
 	if err != nil {
-		readFail(err)
+		return nil, 0, 0, err
+	}
+	return state, rev, total, nil
+}
+
+func (a *app) getState(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	state, rev, total, err := a.readState()
+	if err != nil {
+		log.Printf("getState: %v", err)
+		http.Error(w, "database read failed", http.StatusInternalServerError)
 		return
 	}
 	// An empty database (no settings row, no records) means "first launch":
@@ -445,7 +454,7 @@ func guard(next http.Handler) http.Handler {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
-			if r.Method == http.MethodPost && !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+			if r.Method == http.MethodPost && r.URL.Path != "/api/update/upload" && !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
 				http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
 				return
 			}
@@ -471,6 +480,7 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("/api/backups", a.backupsHandler)
 	mux.HandleFunc("/api/backups/restore", a.restoreHandler)
 	mux.HandleFunc("/api/info", a.infoHandler)
+	a.extraRoutes(mux)
 	mux.HandleFunc("/", serveStatic)
 	return guard(mux)
 }
@@ -569,6 +579,7 @@ func (a *app) backupLoop(ctx context.Context) {
 		if err := a.backupIfDue(false); err != nil {
 			log.Printf("auto-backup failed: %v", err)
 		}
+		a.syncExtraBackup()
 	}
 	run()
 	ticker := time.NewTicker(backupInterval)
@@ -626,7 +637,9 @@ func main() {
 		fatal("Не удалось открыть базу данных HookahPOS.\n\nПапка: " + dir +
 			"\nПоследние копии лежат в подпапке backups.\n\nОшибка: " + err.Error())
 	}
-	a := &app{db: db, dir: dir}
+	a := &app{db: db, dir: dir, quit: make(chan struct{}, 1)}
+	a.loadConfig()
+	a.applyMobile()
 	log.Printf("HookahPOS %s started, data: %s", version, dir)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -648,8 +661,12 @@ func main() {
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
-	<-stop
+	select {
+	case <-stop:
+	case <-a.quit: // asked to exit by the updater
+	}
 	cancel()
+	a.stopMobile()
 	shutdownCtx, done := context.WithTimeout(context.Background(), 5*time.Second)
 	defer done()
 	_ = server.Shutdown(shutdownCtx)

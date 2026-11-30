@@ -1,13 +1,13 @@
 ﻿; HookahPOS installer script (Inno Setup 6.3 or newer).
 ; This file MUST stay UTF-8 *with BOM* - it contains Cyrillic text and a Cyrillic file name.
-; The version is passed by the build: ISCC /DAppVersion=1.3.5 installer\HookahPOS.iss
+; The version is passed by the build: ISCC /DAppVersion=1.4.0 installer\HookahPOS.iss
 
 #if Ver < 0x06030000
   #error Inno Setup 6.3 or newer is required.
 #endif
 
 #ifndef AppVersion
-  #define AppVersion "1.3.5"
+  #define AppVersion "1.4.0"
 #endif
 #define AppName "HookahPOS"
 #define AppPublisher "Abo Team MMC"
@@ -63,8 +63,15 @@ Name: "{userstartup}\HookahPOS"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "Запустить HookahPOS"; Flags: postinstall nowait skipifsilent
+; An update started from inside HookahPOS runs the installer silently with /RESTARTAPP=1 and must start the new version.
+Filename: "{app}\{#AppExeName}"; Flags: nowait runasoriginaluser; Check: ShouldRestartApp
 
 [Code]
+function ShouldRestartApp(): Boolean;
+begin
+  Result := ExpandConstant('{param:RESTARTAPP|0}') = '1';
+end;
+
 // Stop a running HookahPOS.exe (background server) so files can be replaced or removed.
 procedure StopHookahPOS();
 var

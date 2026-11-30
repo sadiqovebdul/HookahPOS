@@ -139,8 +139,9 @@ func (a *app) backupsHandler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "backup failed: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
+		a.syncExtraBackup()
 		list, _ := a.listBackups()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "backups": list})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "backups": list, "extra": a.extraInfo()})
 	default:
 		w.Header().Set("Allow", "GET, POST")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -178,6 +179,8 @@ func (a *app) infoHandler(w http.ResponseWriter, r *http.Request) {
 		"dataDir":   a.dir,
 		"backupDir": a.backupDir(),
 		"listen":    listenAddr,
+		"extra":     a.extraInfo(),
+		"mobile":    a.mobileInfo(),
 	})
 }
 

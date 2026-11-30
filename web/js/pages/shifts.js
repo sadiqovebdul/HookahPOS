@@ -61,6 +61,8 @@ export async function closeShiftDialog() {
   });
   if (r === true) {
     toast(t("Смена закрыта"));
+    // a fresh copy (also into the extra folder) at the end of every shift, after the closing is on disk
+    import("../store.js").then((m) => m.save()).then(() => fetch("/api/backups", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).catch(() => {});
     if (!isCashier() && (await confirmBox(t("Распечатать Z-отчёт?"), { ok: t("Печать"), cancel: t("Позже") }))) printZReport(sh);
     return true;
   }

@@ -1,6 +1,9 @@
 package main
 
 import (
+	"archive/zip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -441,5 +444,242 @@ func TestInfoAndStaticTree(t *testing.T) {
 		if rec := do(h, http.MethodGet, bad, "", nil); rec.Code == http.StatusOK {
 			t.Errorf("%s must not be served", bad)
 		}
+	}
+}
+
+// ---------------------------------------------------------------- extras.go
+
+func seedOne(t *testing.T, h http.Handler) {
+	t.Helper()
+	rec := post(h, 0, `{"settings":{"rates":{"AZN":1},"storeName":"T","users":[{"id":"u","name":"Админ","role":"admin","hash":"SECRETHASH"}]},"products":[{"id":"p1","name":"Уголь","price":5}]}`)
+	if rec.Code != 200 {
+		t.Fatalf("seed: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestExtraBackupFolder(t *testing.T) {
+	a, h := newTestApp(t)
+	seedOne(t, h)
+	extra := filepath.Join(t.TempDir(), "usb", "HookahPOS")
+
+	// relative path and unwritable path are refused
+	if rec := do(h, "POST", "/api/config/backup-dir", `{"dir":"relative/path"}`, map[string]string{"Content-Type": "application/json"}); rec.Code != 400 {
+		t.Fatalf("relative path accepted: %d", rec.Code)
+	}
+	rec := do(h, "POST", "/api/config/backup-dir", `{"dir":"`+strings.ReplaceAll(extra, `\`, `\\`)+`"}`, map[string]string{"Content-Type": "application/json"})
+	if rec.Code != 200 {
+		t.Fatalf("set dir: %d %s", rec.Code, rec.Body.String())
+	}
+	entries, _ := os.ReadDir(extra)
+	if len(entries) != 1 || !backupNameRe.MatchString(entries[0].Name()) {
+		t.Fatalf("expected one backup copy in the extra folder, got %v", entries)
+	}
+	// config survives a restart
+	b, _ := os.ReadFile(filepath.Join(a.dir, "config.json"))
+	if !strings.Contains(string(b), "extraBackupDir") {
+		t.Fatalf("config.json not written: %s", b)
+	}
+	a2 := &app{db: a.db, dir: a.dir}
+	a2.loadConfig()
+	if a2.cfg.ExtraBackupDir == "" {
+		t.Fatal("config not reloaded")
+	}
+	// info shows status
+	info := a.extraInfo()
+	if info.LastOK == "" || info.LastError != "" || info.LastFile != entries[0].Name() {
+		t.Fatalf("bad status %+v", info)
+	}
+	// pruning: more than extraKeep copies in the folder are cut down to extraKeep
+	for i := 0; i < extraKeep+5; i++ {
+		name := fmt.Sprintf("HookahPOS_2001%04d_000000.db", i+101)
+		_ = os.WriteFile(filepath.Join(extra, name), []byte("x"), 0o600)
+	}
+	if rec := do(h, "POST", "/api/backups", `{}`, map[string]string{"Content-Type": "application/json"}); rec.Code != 200 {
+		t.Fatalf("backup now: %d", rec.Code)
+	}
+	entries, _ = os.ReadDir(extra)
+	if len(entries) != extraKeep {
+		t.Fatalf("extra folder keeps %d copies, want %d", len(entries), extraKeep)
+	}
+	// a folder that disappears is reported, not ignored
+	a.mu.Lock()
+	a.cfg.ExtraBackupDir = filepath.Join(t.TempDir(), "f")
+	a.mu.Unlock()
+	_ = os.WriteFile(a.cfg.ExtraBackupDir, []byte("i am a file, not a folder"), 0o600)
+	a.syncExtraBackup()
+	if a.extraInfo().LastError == "" {
+		t.Fatal("failure to copy must be visible in the status")
+	}
+	// disabling
+	if rec := do(h, "POST", "/api/config/backup-dir", `{"dir":""}`, map[string]string{"Content-Type": "application/json"}); rec.Code != 200 || a.extraInfo().Dir != "" {
+		t.Fatalf("disable failed: %d", rec.Code)
+	}
+}
+
+func TestPhoneServer(t *testing.T) {
+	mobileListen = "127.0.0.1:0"
+	a, h := newTestApp(t)
+	seedOne(t, h)
+	hj := map[string]string{"Content-Type": "application/json"}
+	rec := do(h, "POST", "/api/mobile", `{"enabled":true}`, hj)
+	if rec.Code != 200 {
+		t.Fatalf("enable: %d %s", rec.Code, rec.Body.String())
+	}
+	t.Cleanup(a.stopMobile)
+	var info struct {
+		Enabled bool   `json:"enabled"`
+		Token   string `json:"token"`
+		Error   string `json:"error"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &info)
+	if !info.Enabled || len(info.Token) != 12 || info.Error != "" {
+		t.Fatalf("bad info: %s", rec.Body.String())
+	}
+	a.mu.Lock()
+	addr := a.mobile.Addr
+	a.mu.Unlock()
+	get := func(path, token string) (int, string) {
+		req, _ := http.NewRequest("GET", "http://"+addr+path, nil)
+		if token != "" {
+			req.Header.Set("X-Token", token)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b := new(strings.Builder)
+		_, _ = fmt.Fprint(b, "")
+		buf := make([]byte, 1<<16)
+		for {
+			n, e := resp.Body.Read(buf)
+			b.Write(buf[:n])
+			if e != nil {
+				break
+			}
+		}
+		return resp.StatusCode, b.String()
+	}
+	if code, body := get("/", ""); code != 200 || !strings.Contains(body, "<html") {
+		t.Fatalf("phone page: %d", code)
+	}
+	if code, _ := get("/api/state", info.Token); code != 404 {
+		t.Fatalf("the desktop API must not be reachable from the phone port: %d", code)
+	}
+	if code, _ := get("/m/data", ""); code != 403 {
+		t.Fatalf("no token: %d", code)
+	}
+	if code, _ := get("/m/data", "wrong"); code != 403 {
+		t.Fatalf("wrong token: %d", code)
+	}
+	code, body := get("/m/data", info.Token)
+	if code != 200 || !strings.Contains(body, "Уголь") {
+		t.Fatalf("data: %d %s", code, body)
+	}
+	if strings.Contains(body, "SECRETHASH") || strings.Contains(body, `"users"`) {
+		t.Fatalf("logins must never be sent to the phone: %s", body)
+	}
+	// brute force is throttled
+	for i := 0; i < 10; i++ {
+		get("/m/data", "guess"+strconv.Itoa(i))
+	}
+	if code, _ := get("/m/data", info.Token); code != 429 {
+		t.Fatalf("expected throttling after many wrong tokens, got %d", code)
+	}
+	// regenerate invalidates the old link; disabling closes the port
+	rec = do(h, "POST", "/api/mobile", `{"enabled":true,"regenerate":true}`, hj)
+	var info2 struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &info2)
+	if info2.Token == "" || info2.Token == info.Token {
+		t.Fatal("token was not regenerated")
+	}
+	do(h, "POST", "/api/mobile", `{"enabled":false}`, hj)
+	if _, err := http.Get("http://" + addr + "/"); err == nil {
+		t.Fatal("port must be closed after disabling")
+	}
+}
+
+func TestVersionCompare(t *testing.T) {
+	cases := []struct {
+		cand, cur string
+		want      bool
+	}{{"1.3.6", "1.3.5", true}, {"1.3.5", "1.3.5", false}, {"1.3.4", "1.3.5", false}, {"1.10.0", "1.9.9", true}, {"v2.0.0", "1.9.9", true}, {"1.0.0", "dev", true}, {"junk", "1.0.0", false}}
+	for _, c := range cases {
+		if got := versionNewer(c.cand, c.cur); got != c.want {
+			t.Errorf("versionNewer(%q,%q)=%v want %v", c.cand, c.cur, got, c.want)
+		}
+	}
+}
+
+func TestUpdateUpload(t *testing.T) {
+	old := version
+	version = "1.3.5"
+	t.Cleanup(func() { version = old })
+	_, h := newTestApp(t)
+	seedOne(t, h)
+	exe := append([]byte("MZ"), make([]byte, 2<<20)...)
+	up := func(name string, body []byte) (int, string) {
+		req := httptest.NewRequest("POST", "http://"+listenAddr+"/api/update/upload?name="+name, strings.NewReader(string(body)))
+		req.Header.Set("Content-Type", "application/octet-stream")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+	if code, body := up("evil.exe", exe); code != 400 || !strings.Contains(body, "имя файла") {
+		t.Fatalf("foreign file accepted: %d %s", code, body)
+	}
+	if code, _ := up("HookahPOS_Setup_1.3.5_x64.exe", exe); code != 400 {
+		t.Fatalf("same version accepted: %d", code)
+	}
+	if code, _ := up("HookahPOS_Setup_1.3.4_x64.exe", exe); code != 400 {
+		t.Fatalf("downgrade accepted: %d", code)
+	}
+	if code, _ := up("HookahPOS_Setup_1.4.0_x64.exe", []byte("MZ short")); code != 400 {
+		t.Fatalf("tiny file accepted: %d", code)
+	}
+	if code, body := up("HookahPOS_Setup_1.4.0_x64.exe", exe); code != 200 || !strings.Contains(body, `"1.4.0"`) {
+		t.Fatalf("valid installer refused: %d %s", code, body)
+	}
+	// a zip as downloaded from GitHub Actions, with a matching and then a wrong checksum
+	mk := func(sum string) []byte {
+		var buf strings.Builder
+		zw := zip.NewWriter(&buf)
+		w, _ := zw.Create("HookahPOS_Setup_1.4.0_x64.exe")
+		w.Write(exe)
+		w, _ = zw.Create("SHA256SUMS.txt")
+		fmt.Fprintf(w, "%s  HookahPOS_Setup_1.4.0_x64.exe\n", sum)
+		zw.Close()
+		return []byte(buf.String())
+	}
+	h256 := sha256.Sum256(exe)
+	if code, body := up("artifact.zip", mk(hex.EncodeToString(h256[:]))); code != 200 {
+		t.Fatalf("good zip refused: %d %s", code, body)
+	}
+	if code, body := up("artifact.zip", mk(strings.Repeat("0", 64))); code != 400 || !strings.Contains(body, "Контрольная сумма") {
+		t.Fatalf("bad checksum accepted: %d %s", code, body)
+	}
+}
+
+func TestUpdateCheckOnline(t *testing.T) {
+	old := version
+	version = "1.3.5"
+	oldAPI := releaseAPI
+	t.Cleanup(func() { version, releaseAPI = old, oldAPI })
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"tag_name":"v1.4.0","body":"notes","assets":[]}`)
+	}))
+	defer srv.Close()
+	releaseAPI = srv.URL
+	_, h := newTestApp(t)
+	rec := do(h, "POST", "/api/update/check", `{}`, map[string]string{"Content-Type": "application/json"})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"newer":true`) || !strings.Contains(rec.Body.String(), `"latest":"1.4.0"`) {
+		t.Fatalf("check: %d %s", rec.Code, rec.Body.String())
+	}
+	srv.Close()
+	rec = do(h, "POST", "/api/update/check", `{}`, map[string]string{"Content-Type": "application/json"})
+	if !strings.Contains(rec.Body.String(), `"error"`) {
+		t.Fatalf("offline must report an error: %s", rec.Body.String())
 	}
 }

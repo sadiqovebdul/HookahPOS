@@ -1,5 +1,253 @@
 // Русский текст — ключ. [азербайджанский, английский]. Нет записи — показывается русский.
 export const DICT = {
+ "Новая цена за 1 шт, ₼ — или скидка: 10% / -2": [
+  "1 ədəd üçün yeni qiymət, ₼ — və ya endirim: 10% / -2",
+  "New price per unit, ₼ — or a discount: 10% / -2"
+ ],
+ "Обычная цена: {p}. «15» — новая цена, «10%» — скидка 10%, «-2» — минус 2 ₼ с цены. Пусто — вернуть как в каталоге.": [
+  "Adi qiymət: {p}. «15» — yeni qiymət, «10%» — 10% endirim, «-2» — qiymətdən 2 ₼ çıx. Boş — kataloqdakı kimi qaytar.",
+  "Regular price: {p}. “15” — new price, “10%” — 10% off, “-2” — minus 2 ₼ off the price. Empty — back to the catalogue price."
+ ],
+ "Включить доступ с телефона": [
+  "Telefondan girişi aktiv et",
+  "Enable access from a phone"
+ ],
+ "Всё в наличии": [
+  "Hər şey mövcuddur",
+  "Everything is in stock"
+ ],
+ "Выделите ссылку и скопируйте вручную": [
+  "Linki seçib əl ilə kopyalayın",
+  "Select the link and copy it manually"
+ ],
+ "Готово: копия создана в папке": [
+  "Hazırdır: nüsxə qovluqda yaradıldı",
+  "Done: a copy was created in the folder"
+ ],
+ "Данные магазина не затрагиваются. Программа закроется и запустится заново.": [
+  "Mağaza məlumatlarına toxunulmur. Proqram bağlanıb yenidən açılacaq.",
+  "Shop data is not touched. The program will close and start again."
+ ],
+ "Долгов нет": [
+  "Borc yoxdur",
+  "No debts"
+ ],
+ "Доступна новая версия": [
+  "Yeni versiya mövcuddur",
+  "A new version is available"
+ ],
+ "Другие адреса:": [
+  "Digər ünvanlar:",
+  "Other addresses:"
+ ],
+ "Если Windows спросит про брандмауэр — выберите «Разрешить доступ» для частной сети.": [
+  "Windows brandmauer barədə soruşsa — özəl şəbəkə üçün «İcazə ver» seçin.",
+  "If Windows asks about the firewall, choose “Allow access” for the private network."
+ ],
+ "Если проверка через интернет недоступна, обновите из файла (ниже).": [
+  "İnternet vasitəsilə yoxlama mümkün deyilsə, faylla yeniləyin (aşağıda).",
+  "If checking online is not possible, update from a file (below)."
+ ],
+ "Ждём первую копию…": [
+  "İlk nüsxə gözlənilir…",
+  "Waiting for the first copy…"
+ ],
+ "Загрузка…": [
+  "Yüklənir…",
+  "Downloading…"
+ ],
+ "Заканчивается на складе": [
+  "Anbarda tükənir",
+  "Running low in stock"
+ ],
+ "Из интернета (GitHub). Перед обновлением программа сама делает резервную копию.": [
+  "İnternetdən (GitHub). Yeniləmədən əvvəl proqram özü ehtiyat nüsxə çıxarır.",
+  "From the internet (GitHub). The program makes a backup by itself before updating."
+ ],
+ "Из файла: выберите скачанный установщик HookahPOS_Setup_…_x64.exe или zip из GitHub (Actions → Artifacts).": [
+  "Fayldan: endirilmiş HookahPOS_Setup_…_x64.exe quraşdırıcısını və ya GitHub-dan zip faylını seçin (Actions → Artifacts).",
+  "From a file: choose the downloaded installer HookahPOS_Setup_…_x64.exe or the zip from GitHub (Actions → Artifacts)."
+ ],
+ "Каждая автоматическая копия базы дублируется в эту папку. Хранятся 30 последних. Подойдёт флешка, папка OneDrive / Google Drive / Dropbox или сетевой диск.": [
+  "Hər avtomatik nüsxə bu qovluğa da köçürülür. Son 30 nüsxə saxlanılır. Fləş kart, OneDrive / Google Drive / Dropbox qovluğu və ya şəbəkə diski uyğundur.",
+  "Every automatic backup is also copied into this folder. The latest 30 are kept. A USB stick, a OneDrive / Google Drive / Dropbox folder or a network drive will do."
+ ],
+ "Копировать ссылку": [
+  "Linki kopyala",
+  "Copy link"
+ ],
+ "Копия в другую папку (флешка, облако)": [
+  "Başqa qovluğa nüsxə (fləş kart, bulud)",
+  "Copy to another folder (USB, cloud)"
+ ],
+ "Копия в папку не создана": [
+  "Qovluğa nüsxə yaradılmadı",
+  "The copy to the folder was not created"
+ ],
+ "Наведите камеру телефона на QR-код или откройте ссылку:": [
+  "Telefon kameranı QR koda tutun və ya linki açın:",
+  "Point the phone camera at the QR code or open the link:"
+ ],
+ "Не найден адрес компьютера в сети. Подключите компьютер к Wi-Fi магазина.": [
+  "Kompüterin şəbəkə ünvanı tapılmadı. Kompüteri mağazanın Wi-Fi şəbəkəsinə qoşun.",
+  "The computer's network address was not found. Connect it to the shop Wi-Fi."
+ ],
+ "Не настроено. Пока копии лежат только на этом компьютере.": [
+  "Qurulmayıb. Hələlik nüsxələr yalnız bu kompüterdədir.",
+  "Not set up. For now the copies are only on this computer."
+ ],
+ "Не удалось включить": [
+  "Aktiv etmək mümkün olmadı",
+  "Could not enable"
+ ],
+ "Нет связи с кассой: компьютер выключен или телефон не в Wi-Fi магазина.": [
+  "Kassa ilə əlaqə yoxdur: kompüter söndürülüb və ya telefon mağazanın Wi-Fi şəbəkəsində deyil.",
+  "No connection to the till: the computer is off or the phone is not on the shop Wi-Fi."
+ ],
+ "Новая ссылка": [
+  "Yeni link",
+  "New link"
+ ],
+ "Новая ссылка создана, старая больше не работает": [
+  "Yeni link yaradıldı, köhnə artıq işləmir",
+  "A new link was created, the old one no longer works"
+ ],
+ "Обновить": [
+  "Yenilə",
+  "Refresh"
+ ],
+ "Обновить из файла…": [
+  "Fayldan yenilə…",
+  "Update from file…"
+ ],
+ "Обновление запущено": [
+  "Yeniləmə başladı",
+  "Update started"
+ ],
+ "Обновление программы": [
+  "Proqramın yenilənməsi",
+  "Program update"
+ ],
+ "Обновлено": [
+  "Yeniləndi",
+  "Updated"
+ ],
+ "Отключено": [
+  "Söndürüldü",
+  "Turned off"
+ ],
+ "Отключить": [
+  "Söndür",
+  "Turn off"
+ ],
+ "Откройте ссылку из настроек кассы (раздел «Отчёты на телефоне»).": [
+  "Kassa parametrlərindəki linki açın («Telefonda hesabatlar» bölməsi).",
+  "Open the link from the till settings (“Reports on the phone” section)."
+ ],
+ "Отчёты на телефоне": [
+  "Telefonda hesabatlar",
+  "Reports on the phone"
+ ],
+ "Ошибка чтения данных": [
+  "Məlumatların oxunması xətası",
+  "Data read error"
+ ],
+ "Папка недоступна": [
+  "Qovluq əlçatan deyil",
+  "The folder is not available"
+ ],
+ "Полный путь к папке": [
+  "Qovluğun tam yolu",
+  "Full path to the folder"
+ ],
+ "Последние чеки": [
+  "Son çeklər",
+  "Latest receipts"
+ ],
+ "Последняя копия в папку": [
+  "Qovluğa son nüsxə",
+  "Last copy to the folder"
+ ],
+ "Проверить обновления": [
+  "Yeniləmələri yoxla",
+  "Check for updates"
+ ],
+ "Проверьте, что флешка вставлена или папка доступна.": [
+  "Fləş kartın taxıldığını və ya qovluğun əlçatan olduğunu yoxlayın.",
+  "Check that the USB stick is plugged in or the folder is reachable."
+ ],
+ "Проверяю файл…": [
+  "Fayl yoxlanılır…",
+  "Checking the file…"
+ ],
+ "Скачать и установить": [
+  "Yüklə və quraşdır",
+  "Download and install"
+ ],
+ "Слишком много попыток. Подождите минуту.": [
+  "Çox cəhd edildi. Bir dəqiqə gözləyin.",
+  "Too many attempts. Wait a minute."
+ ],
+ "Смотрите выручку, прибыль, смену, долги и остатки с телефона, пока вы в магазине (в Wi-Fi магазина).": [
+  "Mağazadasınız (mağazanın Wi-Fi şəbəkəsində) — gəliri, mənfəəti, növbəni, borcları və qalıqları telefondan izləyin.",
+  "See revenue, profit, the shift, debts and stock from your phone while you are in the shop (on the shop Wi-Fi)."
+ ],
+ "Сохранить и проверить": [
+  "Yadda saxla və yoxla",
+  "Save and test"
+ ],
+ "Средний чек": [
+  "Orta çek",
+  "Average receipt"
+ ],
+ "Ссылка скопирована": [
+  "Link kopyalandı",
+  "Link copied"
+ ],
+ "Ссылка устарела или отключена. Откройте новую ссылку из настроек кассы.": [
+  "Linkin vaxtı keçib və ya söndürülüb. Kassa parametrlərindən yeni linki açın.",
+  "The link is outdated or turned off. Open a new link from the till settings."
+ ],
+ "Ссылка — это ключ: не отправляйте её посторонним. «Новая ссылка» отключает старую. Сайт только показывает данные, изменить их с телефона нельзя.": [
+  "Link açardır: kənar şəxslərə göndərməyin. «Yeni link» köhnəsini söndürür. Səhifə yalnız məlumatı göstərir, telefondan dəyişmək olmaz.",
+  "The link is a key: do not send it to strangers. “New link” turns the old one off. The page only shows data; nothing can be changed from the phone."
+ ],
+ "Текущая смена": [
+  "Cari növbə",
+  "Current shift"
+ ],
+ "Телефон должен быть в той же Wi-Fi сети, что и компьютер с кассой, а касса — запущена.": [
+  "Telefon kassa kompüteri ilə eyni Wi-Fi şəbəkəsində olmalı, kassa isə işləməlidir.",
+  "The phone must be on the same Wi-Fi as the till computer, and the till must be running."
+ ],
+ "Укажите путь к папке": [
+  "Qovluğun yolunu göstərin",
+  "Enter the folder path"
+ ],
+ "Устанавливается версия {v}. Программа закроется и запустится заново — это займёт около минуты. Данные не потеряются.": [
+  "{v} versiyası quraşdırılır. Proqram bağlanıb yenidən açılacaq — təxminən bir dəqiqə çəkəcək. Məlumatlar itməyəcək.",
+  "Version {v} is being installed. The program will close and start again — it takes about a minute. Your data will not be lost."
+ ],
+ "Установлена последняя версия": [
+  "Ən son versiya quraşdırılıb",
+  "The latest version is installed"
+ ],
+ "доступ с телефона": [
+  "telefondan giriş",
+  "access from a phone"
+ ],
+ "новая ссылка для телефона": [
+  "telefon üçün yeni link",
+  "a new phone link"
+ ],
+ "обновление программы": [
+  "proqramın yenilənməsi",
+  "program update"
+ ],
+ "папка резервных копий": [
+  "ehtiyat nüsxə qovluğu",
+  "backup folder"
+ ],
  "Изменить цену": [
   "Qiyməti dəyiş",
   "Change price"

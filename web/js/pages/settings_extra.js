@@ -1,0 +1,145 @@
+// Settings panels for: backup copy to a second folder, reports on the phone, program update.
+import { esc } from "../util.js";
+import { t, fmtDateTime } from "../i18n.js";
+import { toast, blockScreen, on } from "../ui.js";
+import { requireAdmin, audit } from "../auth.js";
+import { qrSvg } from "../qr.js";
+
+const J = { "Content-Type": "application/json" };
+const post = (url, body = {}) => fetch(url, { method: "POST", headers: J, body: JSON.stringify(body) }).then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j })));
+
+let extra = null; // {dir,lastOk,lastFile,lastError}
+let mobile = null; // {enabled,urls,token,error}
+let upd = { state: "idle", msg: "" }; // idle | checking | none | newer | error | busy
+let current = "";
+
+export function extraHtml() {
+  return `<section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
+}
+
+function backupPanel() {
+  const e = extra || {};
+  const status = !e.dir ? `<div class="muted" style="font-size:12px">${esc(t("Не настроено. Пока копии лежат только на этом компьютере."))}</div>`
+    : e.lastError ? `<div class="notice warn" style="margin-top:8px">⚠ ${esc(t("Копия в папку не создана"))}: ${esc(e.lastError)}<div class="muted" style="font-size:12px">${esc(t("Проверьте, что флешка вставлена или папка доступна."))}</div></div>`
+    : e.lastOk ? `<div class="notice good" style="margin-top:8px">✓ ${esc(t("Последняя копия в папку"))}: ${esc(fmtDateTime(e.lastOk))}</div>`
+    : `<div class="muted" style="font-size:12px">${esc(t("Ждём первую копию…"))}</div>`;
+  return `<h3 style="margin-top:0">${esc(t("Копия в другую папку (флешка, облако)"))}</h3><p class="muted" style="margin-top:0">${esc(t("Каждая автоматическая копия базы дублируется в эту папку. Хранятся 30 последних. Подойдёт флешка, папка OneDrive / Google Drive / Dropbox или сетевой диск."))}</p>
+<div class="field"><label for="xDir">${esc(t("Полный путь к папке"))}</label><input id="xDir" value="${esc(e.dir || "")}" placeholder="D:\\HookahPOS_Backups" autocomplete="off" spellcheck="false"></div>
+<div class="actions" style="margin-top:8px"><button class="primary" data-x="dir-save">${esc(t("Сохранить и проверить"))}</button>${e.dir ? `<button data-x="dir-off">${esc(t("Отключить"))}</button>` : ""}</div>${status}`;
+}
+
+function mobilePanel() {
+  const m = mobile || {};
+  let body = "";
+  if (m.enabled) {
+    const urls = m.urls || [];
+    const url = urls[0] || "";
+    body = m.error ? `<div class="notice warn" style="margin-top:8px">⚠ ${esc(t("Не удалось включить"))}: ${esc(m.error)}</div>`
+      : !url ? `<div class="notice warn" style="margin-top:8px">${esc(t("Не найден адрес компьютера в сети. Подключите компьютер к Wi-Fi магазина."))}</div>`
+      : `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:10px"><div style="background:#fff;padding:4px;border-radius:10px;line-height:0">${qrSvg(url, 168)}</div><div style="flex:1;min-width:200px"><div class="muted" style="font-size:12px">${esc(t("Наведите камеру телефона на QR-код или откройте ссылку:"))}</div><div class="mono" style="word-break:break-all;margin:6px 0;user-select:all">${esc(url)}</div>${urls.length > 1 ? `<div class="muted" style="font-size:11.5px">${esc(t("Другие адреса:"))} ${urls.slice(1).map(esc).join(" · ")}</div>` : ""}<div class="actions" style="margin-top:8px"><button class="small" data-x="m-copy">${esc(t("Копировать ссылку"))}</button><button class="small danger" data-x="m-regen">${esc(t("Новая ссылка"))}</button></div></div></div>
+<ul class="muted" style="font-size:12px;margin:10px 0 0;padding-left:18px"><li>${esc(t("Телефон должен быть в той же Wi-Fi сети, что и компьютер с кассой, а касса — запущена."))}</li><li>${esc(t("Если Windows спросит про брандмауэр — выберите «Разрешить доступ» для частной сети."))}</li><li>${esc(t("Ссылка — это ключ: не отправляйте её посторонним. «Новая ссылка» отключает старую. Сайт только показывает данные, изменить их с телефона нельзя."))}</li></ul>`;
+  }
+  return `<h3 style="margin-top:0">${esc(t("Отчёты на телефоне"))}</h3><p class="muted" style="margin-top:0">${esc(t("Смотрите выручку, прибыль, смену, долги и остатки с телефона, пока вы в магазине (в Wi-Fi магазина)."))}</p>
+<div class="checkrow"><input type="checkbox" id="xMob" ${m.enabled ? "checked" : ""}><label for="xMob">${esc(t("Включить доступ с телефона"))}</label></div>${body}`;
+}
+
+function updatePanel() {
+  const state = upd.state;
+  const online = state === "newer" ? `<div class="notice good" style="margin-top:8px">⬆ ${esc(t("Доступна новая версия"))}: <b>${esc(upd.latest)}</b>${upd.notes ? `<div class="muted" style="font-size:12px;white-space:pre-wrap;margin-top:4px">${esc(upd.notes.slice(0, 600))}</div>` : ""}<div class="actions" style="margin-top:8px"><button class="primary" data-x="upd-install">${esc(t("Скачать и установить"))}</button></div></div>`
+    : state === "none" ? `<div class="notice good" style="margin-top:8px">✓ ${esc(t("Установлена последняя версия"))}</div>`
+    : state === "error" ? `<div class="notice warn" style="margin-top:8px">${esc(upd.msg)}<div class="muted" style="font-size:12px">${esc(t("Если проверка через интернет недоступна, обновите из файла (ниже)."))}</div></div>`
+    : state === "checking" ? `<div class="muted" style="margin-top:8px">…</div>` : "";
+  return `<h3 style="margin-top:0">${esc(t("Обновление программы"))} <span class="muted" style="font-weight:400;font-size:13px">· ${esc(t("Версия"))} ${esc(current)}</span></h3>
+<div class="grid cols2"><div><div class="muted" style="font-size:12.5px">${esc(t("Из интернета (GitHub). Перед обновлением программа сама делает резервную копию."))}</div><div class="actions" style="margin-top:8px"><button data-x="upd-check">⟳ ${esc(t("Проверить обновления"))}</button></div>${online}</div>
+<div><div class="muted" style="font-size:12.5px">${esc(t("Из файла: выберите скачанный установщик HookahPOS_Setup_…_x64.exe или zip из GitHub (Actions → Artifacts)."))}</div><div class="actions" style="margin-top:8px"><button data-x="upd-file" ${state === "busy" ? "disabled" : ""}>📂 ${esc(t("Обновить из файла…"))}</button><input type="file" id="xUpdFile" accept=".exe,.zip" class="hidden"></div><div class="muted" style="font-size:12px;margin-top:6px">${esc(t("Данные магазина не затрагиваются. Программа закроется и запустится заново."))}</div></div></div>`;
+}
+
+function paint() {
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  set("xBackup", backupPanel());
+  set("xMobile", mobilePanel());
+  set("xUpdate", updatePanel());
+}
+
+export async function loadExtra() {
+  try {
+    const [i, m] = await Promise.all([fetch("/api/info").then((r) => r.json()), fetch("/api/mobile").then((r) => r.json())]);
+    extra = i.extra || {};
+    mobile = m;
+    current = i.version || "";
+  } catch {}
+  paint();
+}
+
+function updateDone(version) {
+  blockScreen(t("Обновление запущено"), t("Устанавливается версия {v}. Программа закроется и запустится заново — это займёт около минуты. Данные не потеряются.", { v: version }), "OK", () => location.reload());
+  // When the new version answers, reload this window onto it.
+  setTimeout(() => {
+    const iv = setInterval(async () => {
+      try {
+        const i = await fetch("/api/info", { cache: "no-store" }).then((r) => r.json());
+        if (i.version === version) { clearInterval(iv); location.reload(); }
+      } catch {}
+    }, 2500);
+  }, 6000);
+}
+
+export function mountExtra(root) {
+  on(root, "click", "[data-x]", async (el) => {
+    const a = el.dataset.x;
+    if (a === "dir-save" || a === "dir-off") {
+      if (!(await requireAdmin(t("папка резервных копий")))) return;
+      const dir = a === "dir-off" ? "" : document.getElementById("xDir").value.trim();
+      if (a === "dir-save" && !dir) return toast(t("Укажите путь к папке"), "bad");
+      const r = await post("/api/config/backup-dir", { dir });
+      if (!r.ok) return toast(t("Папка недоступна") + ": " + (r.error || r.status), "bad");
+      extra = r.extra;
+      audit("backup_dir", dir || "off");
+      toast(dir ? t("Готово: копия создана в папке") : t("Отключено"));
+      paint();
+    } else if (a === "m-copy") {
+      try { await navigator.clipboard.writeText(mobile.urls[0]); toast(t("Ссылка скопирована")); } catch { toast(t("Выделите ссылку и скопируйте вручную"), "bad"); }
+    } else if (a === "m-regen") {
+      if (!(await requireAdmin(t("новая ссылка для телефона")))) return;
+      mobile = await post("/api/mobile", { enabled: true, regenerate: true });
+      audit("mobile_link_regenerated");
+      toast(t("Новая ссылка создана, старая больше не работает"));
+      paint();
+    } else if (a === "upd-check") {
+      upd = { state: "checking" };
+      paint();
+      const r = await post("/api/update/check");
+      current = r.current || current;
+      upd = r.error ? { state: "error", msg: r.error } : r.newer ? { state: "newer", latest: r.latest, notes: r.notes } : { state: "none" };
+      paint();
+    } else if (a === "upd-install") {
+      if (!(await requireAdmin(t("обновление программы")))) return;
+      upd = { ...upd, state: "busy" };
+      paint();
+      toast(t("Загрузка…"));
+      const r = await post("/api/update/install");
+      if (!r.ok) { upd = { state: "error", msg: r.error || String(r.status) }; return paint(); }
+      audit("update", r.version);
+      updateDone(r.version);
+    } else if (a === "upd-file") {
+      if (!(await requireAdmin(t("обновление программы")))) return;
+      document.getElementById("xUpdFile").click();
+    }
+  });
+  on(root, "change", "#xMob", async (el) => {
+    if (!(await requireAdmin(t("доступ с телефона")))) { el.checked = !el.checked; return; }
+    mobile = await post("/api/mobile", { enabled: el.checked });
+    audit("mobile_access", el.checked ? "on" : "off");
+    paint();
+  });
+  on(root, "change", "#xUpdFile", async (el) => {
+    const f = el.files?.[0];
+    el.value = "";
+    if (!f) return;
+    toast(t("Проверяю файл…"));
+    const r = await fetch("/api/update/upload?name=" + encodeURIComponent(f.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f }).then((x) => x.json().catch(() => ({ ok: false, error: "?" })));
+    if (!r.ok) { upd = { state: "error", msg: r.error || "?" }; return paint(); }
+    audit("update", r.version);
+    updateDone(r.version);
+  });
+}
