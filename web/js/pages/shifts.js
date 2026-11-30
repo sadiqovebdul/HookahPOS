@@ -34,18 +34,17 @@ export async function closeShiftDialog() {
   const sh = currentShift();
   if (!sh) return false;
   const st = shiftStats(sh);
-  const blind = isCashier(); // cashier counts the drawer without seeing what it "should" contain or other people's sales
-  const own = shiftStats(sh, mine);
+  const own = shiftStats(sh, mine); // a cashier sees only own sales in the list, but the amount expected in the drawer is for everyone
   const r = await modal({
     title: t("Закрыть смену №{n}", { n: sh.number }),
     ok: t("Закрыть смену"),
-    body: `<div class="grid"><div class="panel pad" style="box-shadow:none">${summaryRows(blind ? own : st, sh, blind)}</div><div class="formgrid"><div class="field"><label>${esc(t("Посчитано наличными в ящике, ₼"))} *</label><input id="cCount" inputmode="decimal" autofocus placeholder="${fmtNum(st.expectedCash)}"></div><div class="field"><label>${esc(t("Комментарий"))}</label><input id="cNote" maxlength="200"></div></div><div id="diffBox" class="notice">${esc(t("Пересчитайте деньги и введите сумму — программа покажет расхождение."))}</div></div>`,
+    body: `<div class="grid"><div class="panel pad" style="box-shadow:none">${summaryRows(isCashier() ? own : st, sh, isCashier())}${isCashier() ? `<div class="kv strong"><span>${esc(t("Должно быть наличными"))}</span><b>${money(st.expectedCash)}</b></div>` : ""}</div><div class="formgrid"><div class="field"><label>${esc(t("Посчитано наличными в ящике, ₼"))} *</label><input id="cCount" inputmode="decimal" autofocus placeholder="${fmtNum(st.expectedCash)}"></div><div class="field"><label>${esc(t("Комментарий"))}</label><input id="cNote" maxlength="200"></div></div><div id="diffBox" class="notice">${esc(t("Пересчитайте деньги и введите сумму — программа покажет расхождение."))}</div></div>`,
     onOpen: (box) => {
       const inp = box.querySelector("#cCount");
       inp.addEventListener("input", () => {
         const n = num(inp.value);
         const d = box.querySelector("#diffBox");
-        if (blind || !(n >= 0)) return;
+        if (!(n >= 0)) return;
         const diff = r2(n - st.expectedCash);
         d.className = "notice " + (diff === 0 ? "good" : diff > 0 ? "warn" : "bad");
         d.textContent = diff === 0 ? t("Сходится ✔") : (diff > 0 ? t("Излишек: ") : t("Недостача: ")) + money(Math.abs(diff));

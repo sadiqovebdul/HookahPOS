@@ -389,9 +389,9 @@ function mount(root) {
     const nv = Math.round(v * 100) / 100;
     if (nv === p.price) { delete c.price; }
     else {
-      // a cashier may only lower the price within the discount limit; raising or a deeper cut needs the administrator
+      // a cashier may raise the price freely, but may lower it only within the discount limit; a deeper cut needs the administrator
       const lowest = p.price * (1 - (Number(db.settings.maxCashierDiscount) || 0) / 100);
-      if (isCashier() && (nv > p.price || nv < lowest - 1e-9) && !(await requireAdmin(t("изменение цены")))) return;
+      if (isCashier() && nv < lowest - 1e-9 && !(await requireAdmin(t("изменение цены")))) return;
       if (nv < (Number(p.cost) || 0) && !isCashier() && !(await confirmBox(t("Цена ниже закупки ({c}). Продолжить?", { c: money(p.cost) })))) return;
       c.price = nv;
       audit("price_change", `${p.name}: ${p.price} → ${nv}`);
