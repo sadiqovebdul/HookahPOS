@@ -1,5 +1,45 @@
 // Русский текст — ключ. [азербайджанский, английский]. Нет записи — показывается русский.
 export const DICT = {
+ "Изменить цену": [
+  "Qiyməti dəyiş",
+  "Change price"
+ ],
+ "Новая цена за 1 шт, ₼": [
+  "1 ədəd üçün yeni qiymət, ₼",
+  "New price per unit, ₼"
+ ],
+ "Обычная цена: {p}. Пустое поле или обычная цена — вернуть как в каталоге.": [
+  "Adi qiymət: {p}. Boş sahə və ya adi qiymət — kataloqdakı kimi qaytarır.",
+  "Regular price: {p}. Leave empty or enter the regular price to restore it."
+ ],
+ "Неверная цена": [
+  "Yanlış qiymət",
+  "Invalid price"
+ ],
+ "изменение цены": [
+  "qiymətin dəyişdirilməsi",
+  "price change"
+ ],
+ "Цена ниже закупки ({c}). Продолжить?": [
+  "Qiymət alış qiymətindən aşağıdır ({c}). Davam edilsin?",
+  "The price is below cost ({c}). Continue?"
+ ],
+ "поставщики": [
+  "tədarükçülər",
+  "suppliers"
+ ],
+ "Не распознаны колонки (будут пропущены): {c}": [
+  "Tanınmayan sütunlar (keçiləcək): {c}",
+  "Unrecognised columns (will be skipped): {c}"
+ ],
+ "В {n} строках штрихкод испорчен Excel (вид 4,78E+12). Задайте колонке формат «Текст» и заполните заново.": [
+  "{n} sətirdə ştrixkod Excel tərəfindən pozulub (4,78E+12 kimi). Sütunu «Mətn» formatına keçirib yenidən doldurun.",
+  "In {n} rows the barcode was corrupted by Excel (like 4.78E+12). Set the column format to Text and fill it again."
+ ],
+ "Принять {u} шт ({p} поз.)?": [
+  "{u} ədəd ({p} mövqe) qəbul edilsin?",
+  "Receive {u} pcs ({p} items)?"
+ ],
  "Кальяны": [
   "Qəlyanlar",
   "Hookahs"

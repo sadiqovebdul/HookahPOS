@@ -70,11 +70,12 @@ export function openShift(openingCash, user) {
 }
 
 /** Everything that happened inside a shift (or any set of records) — used by Z-report and Reports. */
-export function shiftStats(shift) {
-  const sales = db.sales.filter((s) => s.shiftId === shift.id && !s.voided);
-  const returns = db.returns.filter((r) => r.shiftId === shift.id);
-  const debtPays = db.payments.filter((p) => p.shiftId === shift.id);
-  const expenses = db.expenses.filter((e) => e.shiftId === shift.id);
+export function shiftStats(shift, only = null) {
+  const keep = only || (() => true); // `only`: predicate to restrict the figures to one cashier's own records
+  const sales = db.sales.filter((s) => s.shiftId === shift.id && !s.voided && keep(s));
+  const returns = db.returns.filter((r) => r.shiftId === shift.id && keep(r));
+  const debtPays = db.payments.filter((p) => p.shiftId === shift.id && keep(p));
+  const expenses = db.expenses.filter((e) => e.shiftId === shift.id && keep(e));
   const byMethod = { cash: 0, card: 0, transfer: 0 };
   let gross = 0, discount = 0, total = 0, debt = 0, cogs = 0;
   for (const s of sales) {
@@ -162,7 +163,11 @@ export function createSale(input) {
     const qty = int(it.qty);
     if (!p || qty < 1) return { error: "bad_line" };
     need.set(p.id, (need.get(p.id) || 0) + qty);
-    lines.push({ productId: p.id, name: p.name, barcode: p.barcode || "", qty, priceAzn: p.price, costAzn: p.cost || 0, category: p.category || "" });
+    const own = Number(it.priceAzn);
+    const price = Number.isFinite(own) && it.priceAzn !== undefined && it.priceAzn !== null && own >= 0 ? Math.round(own * 100) / 100 : p.price; // per-line price set at the till
+    const line = { productId: p.id, name: p.name, barcode: p.barcode || "", qty, priceAzn: price, costAzn: p.cost || 0, category: p.category || "" };
+    if (price !== p.price) line.listPriceAzn = p.price;
+    lines.push(line);
   }
   let oversold = false;
   for (const [id, qty] of need) {

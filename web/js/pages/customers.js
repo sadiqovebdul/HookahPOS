@@ -4,7 +4,7 @@ import { t, money, fmtNum, fmtDateTime } from "../i18n.js";
 import { modal, toast, confirmBox, head, on } from "../ui.js";
 import { register, rerender } from "../router.js";
 import { debtMap, payDebt, currentShift, salePayments } from "../domain.js";
-import { requireAdmin, audit, userName } from "../auth.js";
+import { requireAdmin, audit, userName, mine } from "../auth.js";
 
 const st = { q: "", onlyDebt: false };
 
@@ -51,13 +51,13 @@ export async function payDialog(c) {
 
 function historyDialog(c) {
   const rows = [];
-  for (const s of db.sales) if (s.customerId === c.id && !s.voided) rows.push({ date: s.date, label: t("Чек №{n}", { n: s.number }), total: s.totalAzn, debtDelta: s.debtAzn });
-  for (const r of db.returns) if (r.customerId === c.id) rows.push({ date: r.date, label: t("Возврат по чеку №{n}", { n: r.saleNumber }), total: -r.refundAzn, debtDelta: -r.debtReductionAzn });
-  for (const p of db.payments) if (p.customerId === c.id) rows.push({ date: p.date, label: t("Оплата долга"), total: 0, debtDelta: -p.amountAzn });
+  for (const s of db.sales) if (s.customerId === c.id && !s.voided) rows.push({ own: mine(s), date: s.date, label: t("Чек №{n}", { n: s.number }), total: s.totalAzn, debtDelta: s.debtAzn });
+  for (const r of db.returns) if (r.customerId === c.id) rows.push({ own: mine(r), date: r.date, label: t("Возврат по чеку №{n}", { n: r.saleNumber }), total: -r.refundAzn, debtDelta: -r.debtReductionAzn });
+  for (const p of db.payments) if (p.customerId === c.id) rows.push({ own: mine(p), date: p.date, label: t("Оплата долга"), total: 0, debtDelta: -p.amountAzn });
   rows.sort((a, b) => (a.date < b.date ? -1 : 1));
   let bal = 0;
-  const out = rows.map((r) => { bal = Math.max(0, Math.round((bal + r.debtDelta) * 100) / 100); return `<tr><td>${esc(fmtDateTime(r.date))}</td><td>${esc(r.label)}</td><td class="num">${r.total ? money(r.total) : ""}</td><td class="num">${r.debtDelta ? (r.debtDelta > 0 ? "+" : "") + fmtNum(r.debtDelta) : ""}</td><td class="num"><b>${fmtNum(bal)}</b></td></tr>`; });
-  return modal({ title: t("История: {n}", { n: c.name }), size: "wide", ok: "", cancel: t("Закрыть"), body: `<div class="tablewrap"><table><thead><tr><th>${esc(t("Дата"))}</th><th>${esc(t("Операция"))}</th><th class="num">${esc(t("Сумма"))}</th><th class="num">${esc(t("Долг ±"))}</th><th class="num">${esc(t("Долг"))}</th></tr></thead><tbody>${out.reverse().join("") || `<tr><td colspan="5" class="empty">—</td></tr>`}</tbody></table></div>` });
+  const out = rows.map((r) => { bal = Math.max(0, Math.round((bal + r.debtDelta) * 100) / 100); if (!r.own) return ""; return `<tr><td>${esc(fmtDateTime(r.date))}</td><td>${esc(r.label)}</td><td class="num">${r.total ? money(r.total) : ""}</td><td class="num">${r.debtDelta ? (r.debtDelta > 0 ? "+" : "") + fmtNum(r.debtDelta) : ""}</td><td class="num"><b>${fmtNum(bal)}</b></td></tr>`; });
+  return modal({ title: t("История: {n}", { n: c.name }), size: "wide", ok: "", cancel: t("Закрыть"), body: `<div class="tablewrap"><table><thead><tr><th>${esc(t("Дата"))}</th><th>${esc(t("Операция"))}</th><th class="num">${esc(t("Сумма"))}</th><th class="num">${esc(t("Долг ±"))}</th><th class="num">${esc(t("Долг"))}</th></tr></thead><tbody>${out.reverse().filter(Boolean).join("") || `<tr><td colspan="5" class="empty">—</td></tr>`}</tbody></table></div>` });
 }
 
 function lastPurchase(map, id) { return map.get(id) || ""; }
@@ -66,7 +66,7 @@ function render() {
   const dm = debtMap();
   const last = new Map();
   const spent = new Map();
-  for (const s of db.sales) if (!s.voided && s.customerId) { if ((last.get(s.customerId) || "") < s.date) last.set(s.customerId, s.date); spent.set(s.customerId, (spent.get(s.customerId) || 0) + cents(s.totalAzn)); }
+  for (const s of db.sales) if (!s.voided && s.customerId && mine(s)) { if ((last.get(s.customerId) || "") < s.date) last.set(s.customerId, s.date); spent.set(s.customerId, (spent.get(s.customerId) || 0) + cents(s.totalAzn)); }
   const q = norm(st.q);
   const list = db.customers.filter((c) => (!q || norm(c.name + " " + (c.phone || "")).includes(q)) && (!st.onlyDebt || (dm.get(c.id) || 0) > 0)).sort((a, b) => (dm.get(b.id) || 0) - (dm.get(a.id) || 0) || a.name.localeCompare(b.name));
   let totalDebt = 0;

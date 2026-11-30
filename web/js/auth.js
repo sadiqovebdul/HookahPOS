@@ -43,6 +43,8 @@ export const hasAdmin = () => users().some((u) => u.role === "admin");
 export const isAdmin = () => session.user?.role === "admin";
 export const isCashier = () => session.user?.role === "cashier";
 export const userName = () => session.user?.name || "";
+/** A cashier sees only the records (sales, returns, cash moves…) made under their own name; the administrator sees everything. */
+export const mine = (rec) => !isCashier() || (rec.user || "") === userName();
 
 export function audit(action, details = "") {
   put("audit", { id: uid(), at: nowIso(), user: userName(), action, details: String(details) });

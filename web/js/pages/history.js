@@ -4,7 +4,7 @@ import { t, money, fmtNum, fmtDateTime } from "../i18n.js";
 import { modal, toast, confirmBox, promptBox, head, tabs, on } from "../ui.js";
 import { register, rerender } from "../router.js";
 import { returnableLines, createReturn, deleteReturn, voidSale, salePayments, currentShift } from "../domain.js";
-import { requireAdmin, requireManager, audit, userName, isCashier } from "../auth.js";
+import { requireAdmin, requireManager, audit, userName, isCashier, mine } from "../auth.js";
 import { printReceipt } from "../print.js";
 
 const st = { tab: "sales", range: "today", from: dayKey(), to: dayKey(), q: "", status: "all", limit: 100 };
@@ -15,6 +15,7 @@ function filteredSales() {
   const q = norm(st.q.trim());
   return db.sales
     .filter((s) => {
+      if (!mine(s)) return false;
       const d = new Date(s.date);
       if (d < from || d >= to) return false;
       if (st.status === "debt" && !(s.debtAzn > 0)) return false;
@@ -47,7 +48,7 @@ function salesTab() {
 
 function returnsTab() {
   const [from, to] = rangeFor(st.range, st.from, st.to);
-  const list = db.returns.filter((r) => { const d = new Date(r.date); return d >= from && d < to; }).slice().reverse();
+  const list = db.returns.filter((r) => { if (!mine(r)) return false; const d = new Date(r.date); return d >= from && d < to; }).slice().reverse();
   const M = METHOD();
   return `<div class="toolbar">${rangeSelect()}</div><div class="panel tablewrap"><table><thead><tr><th>${esc(t("Дата"))}</th><th>${esc(t("Чек"))}</th><th>${esc(t("Товары"))}</th><th class="num">${esc(t("Возврат"))}</th><th>${esc(t("Способ"))}</th><th>${esc(t("Причина"))}</th><th></th></tr></thead><tbody>${list.length ? list.map((r) => `<tr><td>${esc(fmtDateTime(r.date))}</td><td>№${esc(r.saleNumber)}</td><td>${esc((r.lines || []).map((l) => `${l.name} ×${l.qty}`).join(", "))}</td><td class="num"><b>${money(r.refundAzn)}</b>${r.debtReductionAzn > 0 ? `<div class="muted" style="font-size:11px">${esc(t("из них в счёт долга"))}: ${money(r.debtReductionAzn)}</div>` : ""}</td><td>${esc(r.debtReductionAzn >= r.refundAzn ? t("В счёт долга") : M[r.refundMethod || "cash"])}</td><td>${esc(r.reason || "")}</td><td><button class="small danger" data-delret="${r.id}">× ${esc(t("Удалить"))}</button></td></tr>`).join("") : `<tr><td colspan="7" class="empty">${esc(t("Возвратов за этот период нет"))}</td></tr>`}</tbody></table></div>`;
 }

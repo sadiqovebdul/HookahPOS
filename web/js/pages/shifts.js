@@ -4,7 +4,7 @@ import { t, money, fmtDateTime, fmtNum } from "../i18n.js";
 import { modal, toast, head, on, confirmBox } from "../ui.js";
 import { register, rerender } from "../router.js";
 import { currentShift, openShift, closeShift, shiftStats, addCashMove } from "../domain.js";
-import { audit, userName, requireManager, isCashier } from "../auth.js";
+import { audit, userName, requireManager, isCashier, mine } from "../auth.js";
 import { printZReport } from "../print.js";
 
 export async function openShiftDialog() {
@@ -34,16 +34,18 @@ export async function closeShiftDialog() {
   const sh = currentShift();
   if (!sh) return false;
   const st = shiftStats(sh);
+  const blind = isCashier(); // cashier counts the drawer without seeing what it "should" contain or other people's sales
+  const own = shiftStats(sh, mine);
   const r = await modal({
     title: t("Закрыть смену №{n}", { n: sh.number }),
     ok: t("Закрыть смену"),
-    body: `<div class="grid"><div class="panel pad" style="box-shadow:none">${summaryRows(st, sh)}</div><div class="formgrid"><div class="field"><label>${esc(t("Посчитано наличными в ящике, ₼"))} *</label><input id="cCount" inputmode="decimal" autofocus placeholder="${fmtNum(st.expectedCash)}"></div><div class="field"><label>${esc(t("Комментарий"))}</label><input id="cNote" maxlength="200"></div></div><div id="diffBox" class="notice">${esc(t("Пересчитайте деньги и введите сумму — программа покажет расхождение."))}</div></div>`,
+    body: `<div class="grid"><div class="panel pad" style="box-shadow:none">${summaryRows(blind ? own : st, sh, blind)}</div><div class="formgrid"><div class="field"><label>${esc(t("Посчитано наличными в ящике, ₼"))} *</label><input id="cCount" inputmode="decimal" autofocus placeholder="${fmtNum(st.expectedCash)}"></div><div class="field"><label>${esc(t("Комментарий"))}</label><input id="cNote" maxlength="200"></div></div><div id="diffBox" class="notice">${esc(t("Пересчитайте деньги и введите сумму — программа покажет расхождение."))}</div></div>`,
     onOpen: (box) => {
       const inp = box.querySelector("#cCount");
       inp.addEventListener("input", () => {
         const n = num(inp.value);
         const d = box.querySelector("#diffBox");
-        if (!(n >= 0)) return;
+        if (blind || !(n >= 0)) return;
         const diff = r2(n - st.expectedCash);
         d.className = "notice " + (diff === 0 ? "good" : diff > 0 ? "warn" : "bad");
         d.textContent = diff === 0 ? t("Сходится ✔") : (diff > 0 ? t("Излишек: ") : t("Недостача: ")) + money(Math.abs(diff));
@@ -60,7 +62,7 @@ export async function closeShiftDialog() {
   });
   if (r === true) {
     toast(t("Смена закрыта"));
-    if (await confirmBox(t("Распечатать Z-отчёт?"), { ok: t("Печать"), cancel: t("Позже") })) printZReport(sh);
+    if (!isCashier() && (await confirmBox(t("Распечатать Z-отчёт?"), { ok: t("Печать"), cancel: t("Позже") }))) printZReport(sh);
     return true;
   }
   return false;
@@ -92,17 +94,17 @@ export async function cashMoveDialog(type) {
   return r === true;
 }
 
-function summaryRows(st, sh) {
+function summaryRows(st, sh, own = false) {
   const kv = (k, v, cls = "") => `<div class="kv ${cls}"><span>${esc(k)}</span><b>${v}</b></div>`;
   return (
     kv(t("Чеков"), st.count) + kv(t("Продажи"), money(st.total)) + kv(t("Возвраты"), "−" + money(st.refunds)) + kv(t("Итого выручка"), money(st.net)) +
     kv(t("Наличные"), money(st.byMethod.cash)) + kv(t("Карта"), money(st.byMethod.card)) + kv(t("Перевод"), money(st.byMethod.transfer)) +
     (st.debt ? kv(t("Продано в долг"), money(st.debt)) : "") +
     (st.debtByMethod.cash ? kv(t("Погашения долгов наличными"), money(st.debtByMethod.cash)) : "") +
-    kv(t("Размен на начало"), money(sh.openingCash)) +
+    (own ? "" : kv(t("Размен на начало"), money(sh.openingCash))) +
     (st.refundByMethod.cash ? kv(t("Возвраты наличными"), "−" + money(st.refundByMethod.cash)) : "") +
     (st.cashOut ? kv(t("Расходы и изъятия"), "−" + money(st.cashOut)) : "") + (st.cashIn ? kv(t("Внесения"), money(st.cashIn)) : "") +
-    kv(t("Должно быть наличными"), money(st.expectedCash), "strong")
+    (own ? "" : kv(t("Должно быть наличными"), money(st.expectedCash), "strong"))
   );
 }
 
@@ -113,14 +115,14 @@ function render() {
   const closed = db.shifts.filter((s) => s.closedAt).slice().reverse().slice(0, 40);
   let cur = "";
   if (sh) {
-    const st = shiftStats(sh);
+    const st = shiftStats(sh, isCashier() ? mine : null);
     const moves = st.expenses.slice().reverse();
-    cur = `<div class="grid cols2"><section class="panel pad"><h3 style="margin-top:0">${esc(t("Смена №{n}", { n: sh.number }))} <span class="pill green">${esc(t("открыта"))}</span></h3><div class="muted" style="margin-bottom:8px">${esc(fmtDateTime(sh.openedAt))}${sh.openedBy ? " · " + esc(sh.openedBy) : ""}</div>${summaryRows(st, sh)}<div class="actions" style="margin-top:14px"><button class="primary" data-act="close">${esc(t("Закрыть смену"))}</button><button data-act="x">🖨 ${esc(t("X-отчёт"))}</button></div></section>
+    cur = `<div class="grid cols2"><section class="panel pad"><h3 style="margin-top:0">${esc(t("Смена №{n}", { n: sh.number }))} <span class="pill green">${esc(t("открыта"))}</span></h3><div class="muted" style="margin-bottom:8px">${esc(fmtDateTime(sh.openedAt))}${sh.openedBy ? " · " + esc(sh.openedBy) : ""}</div>${summaryRows(st, sh, isCashier())}<div class="actions" style="margin-top:14px"><button class="primary" data-act="close">${esc(t("Закрыть смену"))}</button>${isCashier() ? "" : `<button data-act="x">🖨 ${esc(t("X-отчёт"))}</button>`}</div></section>
 <section class="panel pad"><h3 style="margin-top:0">${esc(t("Движение денег в кассе"))}</h3><div class="actions" style="margin-bottom:12px"><button data-act="expense">− ${esc(t("Расход"))}</button><button data-act="withdrawal">⇩ ${esc(t("Изъятие"))}</button><button data-act="deposit">＋ ${esc(t("Внесение"))}</button></div>${moves.length ? `<div class="tablewrap"><table><tbody>${moves.map((e) => `<tr><td>${esc(fmtDateTime(e.date))}</td><td>${esc(TYPE_LABEL()[e.type] || e.type)}</td><td>${esc(e.reason)}</td><td class="num">${e.type === "deposit" ? "+" : "−"}${money(e.amountAzn)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${esc(t("Пока нет расходов, изъятий и внесений"))}</div>`}</section></div>`;
   } else {
     cur = `<div class="panel pad" style="text-align:center;padding:36px"><h3 style="margin-top:0">${esc(t("Смена не открыта"))}</h3><p class="muted">${esc(t("Откройте смену, укажите размен — и можно продавать."))}</p><button class="primary big" data-act="open">${esc(t("Открыть смену"))}</button></div>`;
   }
-  return `${head(t("Смена и касса"), t("Открытие, закрытие, расходы, Z-отчёт"))}${cur}<h2 class="section-title">${esc(t("Прошлые смены"))}</h2><div class="panel tablewrap"><table><thead><tr><th>№</th><th>${esc(t("Открыта"))}</th><th>${esc(t("Закрыта"))}</th><th>${esc(t("Кассир"))}</th><th class="num">${esc(t("Выручка"))}</th><th class="num">${esc(t("Расхождение"))}</th><th></th></tr></thead><tbody>${closed.length ? closed.map((s) => `<tr><td><b>${esc(s.number)}</b></td><td>${esc(fmtDateTime(s.openedAt))}</td><td>${esc(fmtDateTime(s.closedAt))}</td><td>${esc(s.closedBy || s.openedBy || "")}</td><td class="num">${money(s.summary?.net ?? 0)}</td><td class="num">${s.diff ? `<span class="pill ${s.diff < 0 ? "red" : "amber"}">${s.diff > 0 ? "+" : ""}${fmtNum(s.diff)}</span>` : `<span class="pill green">0</span>`}</td><td><button class="small" data-z="${s.id}">🖨 Z</button></td></tr>`).join("") : `<tr><td colspan="7" class="empty">${esc(t("Закрытых смен пока нет"))}</td></tr>`}</tbody></table></div>`;
+  return `${head(t("Смена и касса"), t("Открытие, закрытие, расходы, Z-отчёт"))}${cur}${isCashier() ? "" : `<h2 class="section-title">${esc(t("Прошлые смены"))}</h2><div class="panel tablewrap"><table><thead><tr><th>№</th><th>${esc(t("Открыта"))}</th><th>${esc(t("Закрыта"))}</th><th>${esc(t("Кассир"))}</th><th class="num">${esc(t("Выручка"))}</th><th class="num">${esc(t("Расхождение"))}</th><th></th></tr></thead><tbody>${closed.length ? closed.map((s) => `<tr><td><b>${esc(s.number)}</b></td><td>${esc(fmtDateTime(s.openedAt))}</td><td>${esc(fmtDateTime(s.closedAt))}</td><td>${esc(s.closedBy || s.openedBy || "")}</td><td class="num">${money(s.summary?.net ?? 0)}</td><td class="num">${s.diff ? `<span class="pill ${s.diff < 0 ? "red" : "amber"}">${s.diff > 0 ? "+" : ""}${fmtNum(s.diff)}</span>` : `<span class="pill green">0</span>`}</td><td><button class="small" data-z="${s.id}">🖨 Z</button></td></tr>`).join("") : `<tr><td colspan="7" class="empty">${esc(t("Закрытых смен пока нет"))}</td></tr>`}</tbody></table></div>`}`;
 }
 
 function mount(root) {

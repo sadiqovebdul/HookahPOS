@@ -9,6 +9,7 @@ import { requireAdmin, requireManager, audit, userName, isCashier } from "../aut
 import { productDialog, adjustDialog, labelDialog, deleteProduct } from "./productform.js";
 import { orderText, printOrder } from "../print.js";
 import { categoryList } from "./cash.js";
+import { DICT } from "../dict.js";
 
 const TAB_KEY = "hookah_products_tab";
 const st = {
@@ -118,13 +119,13 @@ function receiveTab() {
     if (!p) return "";
     const cost = num(l.cost), price = num(l.price);
     const margin = price > 0 && cost >= 0 ? Math.round(((price - cost) / price) * 100) : null;
-    return `<tr><td><b>${esc(p.name)}</b><div class="muted" style="font-size:11px">${esc(p.barcode || "")}</div></td><td class="num">${p.stock}</td><td><input class="cell" data-rl="${i}" data-f="qty" value="${esc(l.qty)}" style="width:70px"></td><td><input class="cell" data-rl="${i}" data-f="cost" value="${esc(l.cost)}"></td><td><input class="cell" data-rl="${i}" data-f="price" value="${esc(l.price)}"></td><td class="num">${margin === null ? "—" : `<span class="pill ${margin < 15 ? "amber" : "green"}">${margin}%</span>`}</td><td class="num">${money((Math.round(cents(cost || 0) * int(l.qty))) / 100)}</td><td><button class="small danger" data-rrm="${i}">×</button></td></tr>`;
+    return `<tr><td><b>${esc(p.name)}</b><div class="muted" style="font-size:11px">${esc(p.barcode || "")}</div></td><td class="num">${p.stock}</td><td><input class="cell" data-rl="${i}" data-f="qty" value="${esc(l.qty)}" style="width:70px"></td>${hideCost ? "" : `<td><input class="cell" data-rl="${i}" data-f="cost" value="${esc(l.cost)}"></td><td><input class="cell" data-rl="${i}" data-f="price" value="${esc(l.price)}"></td><td class="num">${margin === null ? "—" : `<span class="pill ${margin < 15 ? "amber" : "green"}">${margin}%</span>`}</td><td class="num">${money((Math.round(cents(cost || 0) * int(l.qty))) / 100)}</td>`}<td><button class="small danger" data-rrm="${i}">×</button></td></tr>`;
   }).join("");
   const docs = receiptDocs().slice(0, 20);
   return `<div class="panel pad"><div class="formgrid three"><div class="field"><label>${esc(t("Поставщик"))}</label><div style="display:flex;gap:6px"><select id="rSup"><option value="">${esc(t("— не указан —"))}</option>${suppliers.map((s) => `<option value="${s.id}" ${r.supplierId === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select><button id="rSupNew" style="width:42px" title="${esc(t("Новый поставщик"))}">＋</button></div></div><div class="field"><label>${esc(t("№ накладной"))}</label><input id="rInv" value="${esc(r.invoice)}" maxlength="40"></div><div class="field"><label>${esc(t("Дата поступления"))}</label><input id="rDate" type="date" value="${esc(r.date)}" max="${dayKey()}"></div></div>
 <div class="field" style="margin-top:12px;position:relative"><label>${esc(t("Добавить товар: сканируйте штрихкод или введите название"))}</label><input id="rScan" class="searchbox" style="width:100%;height:46px;font-size:15px" placeholder="▣  ${esc(t("Штрихкод или название…"))}" value="${esc(r.q)}" autocomplete="off" autofocus>${matches.length ? `<div class="panel" style="position:absolute;left:0;right:0;top:100%;z-index:6;max-height:300px;overflow:auto">${matches.map((p) => `<button data-radd="${p.id}" style="display:flex;width:100%;justify-content:space-between;border-radius:0;background:var(--panel);color:var(--ink);text-align:left"><span>${esc(p.name)} <span class="muted">${esc(p.barcode || "")}</span></span><span class="muted">${esc(t("ост."))} ${p.stock}</span></button>`).join("")}</div>` : ""}</div>
-<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>${esc(t("Товар"))}</th><th class="num">${esc(t("Сейчас"))}</th><th>${esc(t("Кол-во"))}</th><th>${esc(t("Закупка"))}, ₼</th><th>${esc(t("Цена продажи"))}, ₼</th><th class="num">${esc(t("Маржа"))}</th><th class="num">${esc(t("Сумма"))}</th><th></th></tr></thead><tbody>${lines || `<tr><td colspan="8" class="empty">${esc(t("Список пуст. Сканируйте товары или найдите по названию — они появятся здесь."))}</td></tr>`}</tbody></table></div>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:200px"><input id="rNote" placeholder="${esc(t("Комментарий (необязательно)"))}" value="${esc(r.note)}" maxlength="200"></div><div style="text-align:right"><div class="muted">${tot.units} ${esc(t("шт"))} · ${r.lines.length} ${esc(t("поз."))}</div><div id="rTotal" style="font-size:22px;font-weight:800">${money(tot.total)}</div></div><div class="actions"><button class="danger" data-act="recv-clear" ${r.lines.length ? "" : "disabled"}>${esc(t("Очистить"))}</button><button class="success big" data-act="recv-save" ${r.lines.length ? "" : "disabled"}>✔ ${esc(t("Принять на склад"))}</button></div></div></div>
+<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>${esc(t("Товар"))}</th><th class="num">${esc(t("Сейчас"))}</th><th>${esc(t("Кол-во"))}</th>${hideCost ? "" : `<th>${esc(t("Закупка"))}, ₼</th><th>${esc(t("Цена продажи"))}, ₼</th><th class="num">${esc(t("Маржа"))}</th><th class="num">${esc(t("Сумма"))}</th>`}<th></th></tr></thead><tbody>${lines || `<tr><td colspan="${hideCost ? 4 : 8}" class="empty">${esc(t("Список пуст. Сканируйте товары или найдите по названию — они появятся здесь."))}</td></tr>`}</tbody></table></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:200px"><input id="rNote" placeholder="${esc(t("Комментарий (необязательно)"))}" value="${esc(r.note)}" maxlength="200"></div><div style="text-align:right"><div class="muted">${tot.units} ${esc(t("шт"))} · ${r.lines.length} ${esc(t("поз."))}</div>${hideCost ? "" : `<div id="rTotal" style="font-size:22px;font-weight:800">${money(tot.total)}</div>`}</div><div class="actions"><button class="danger" data-act="recv-clear" ${r.lines.length ? "" : "disabled"}>${esc(t("Очистить"))}</button><button class="success big" data-act="recv-save" ${r.lines.length ? "" : "disabled"}>✔ ${esc(t("Принять на склад"))}</button></div></div></div>
 <h2 class="section-title">${esc(t("Последние приёмки"))}</h2><div class="panel tablewrap"><table><thead><tr><th>${esc(t("Дата"))}</th><th>${esc(t("Накладная"))}</th><th>${esc(t("Поставщик"))}</th><th class="num">${esc(t("Поз."))}</th><th class="num">${esc(t("Сумма"))}</th><th></th></tr></thead><tbody>${docs.length ? docs.map((d) => `<tr><td>${esc(fmtDateTime(d.date))}</td><td>${esc(d.invoice || "—")}</td><td>${esc(d.supplierName || "—")}</td><td class="num">${d.lines.length}</td><td class="num">${hideCost ? "—" : money(d.total)}</td><td><div class="actions"><button class="small" data-doc="${esc(d.docId)}">${esc(t("Состав"))}</button><button class="small danger" data-docdel="${esc(d.docId)}">${esc(t("Отменить"))}</button></div></td></tr>`).join("") : `<tr><td colspan="6" class="empty">${esc(t("Приёмок пока нет"))}</td></tr>`}</tbody></table></div>`;
 }
 
@@ -137,10 +138,11 @@ async function saveReceipt() {
     if (!(num(l.cost) >= 0)) return toast(t("Укажите закупочную цену: {n}", { n: p?.name }), "bad");
     if (l.price !== "" && !(num(l.price) >= 0)) return toast(t("Неверная цена продажи: {n}", { n: p?.name }), "bad");
   }
-  const cheap = r.lines.filter((l) => num(l.price) > 0 && num(l.price) < num(l.cost));
+  const cheap = isCashier() ? [] : r.lines.filter((l) => num(l.price) > 0 && num(l.price) < num(l.cost));
   if (cheap.length && !(await confirmBox(t("У {n} товаров цена продажи ниже закупки. Продолжить?", { n: cheap.length })))) return;
   const tot = recvTotals();
-  if (!(await confirmBox(t("Принять {u} шт ({p} поз.) на сумму {s}?", { u: tot.units, p: r.lines.length, s: money(tot.total) })))) return;
+  const msg = isCashier() ? t("Принять {u} шт ({p} поз.)?", { u: tot.units, p: r.lines.length }) : t("Принять {u} шт ({p} поз.) на сумму {s}?", { u: tot.units, p: r.lines.length, s: money(tot.total) });
+  if (!(await confirmBox(msg))) return;
   const d = r.date && r.date !== dayKey() ? new Date(r.date + "T12:00:00").toISOString() : nowIso();
   const res = receiveGoods({ supplierId: r.supplierId, invoice: r.invoice.trim(), date: d, note: r.note.trim(), user: userName(), lines: r.lines.map((l) => ({ productId: l.productId, qty: int(l.qty), cost: num(l.cost), price: l.price === "" ? null : num(l.price) })) });
   if (res.error) return toast(t("Не удалось принять товар"), "bad");
@@ -229,7 +231,7 @@ function writeoffTab() {
   let cost = 0;
   for (const a of db.adjustments) if (a.kind !== "inventory" && a.delta < 0 && new Date(a.date) >= monthStart) cost += -a.delta * cents(a.costAzn);
   const R = REASON();
-  return `<div class="stats"><div class="panel stat"><div class="label">${esc(t("Списано в этом месяце (по закупке)"))}</div><div class="value">${money(cost / 100)}</div></div></div>
+  return `<div class="stats">${isCashier() ? "" : `<div class="panel stat"><div class="label">${esc(t("Списано в этом месяце (по закупке)"))}</div><div class="value">${money(cost / 100)}</div></div>`}</div>
 <div class="toolbar"><button class="primary" data-act="wo-new">🗑 ${esc(t("Списать товар"))}</button><select id="woR" class="searchbox"><option value="*">${esc(t("Все причины"))}</option>${Object.entries(R).map(([k, v]) => `<option value="${k}" ${st.woReason === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
 <div class="panel tablewrap"><table><thead><tr><th>${esc(t("Дата"))}</th><th>${esc(t("Товар"))}</th><th class="num">${esc(t("Изменение"))}</th><th>${esc(t("Причина"))}</th><th>${esc(t("Комментарий"))}</th><th>${esc(t("Кто"))}</th></tr></thead><tbody>${rows.length ? rows.map((a) => `<tr><td>${esc(fmtDateTime(a.date))}</td><td>${esc(a.productName)}</td><td class="num"><span class="pill ${a.delta < 0 ? "red" : "green"}">${a.delta > 0 ? "+" : ""}${a.delta}</span></td><td>${esc(R[a.reason] || a.reason)}</td><td>${esc(a.note || "")}</td><td>${esc(a.user || "")}</td></tr>`).join("") : `<tr><td colspan="6" class="empty">${esc(t("Записей нет"))}</td></tr>`}</tbody></table></div>`;
 }
@@ -312,6 +314,14 @@ const CSV_ALIASES = {
   brand: ["бренд", "производитель", "brand", "marka"],
   minStock: ["минимум", "минимальныйостаток", "min", "minstock"],
 };
+// Headers written by our own template/export in AZ or EN (and common Excel variants) must be recognised too.
+for (const [k, ru] of [["name", "Название"], ["barcode", "Штрихкод"], ["category", "Категория"], ["price", "Цена"], ["cost", "Закупка"], ["stock", "Остаток"], ["sku", "Артикул"], ["brand", "Бренд"], ["minStock", "Минимум"]]) {
+  const tr = DICT[ru];
+  if (tr) CSV_ALIASES[k].push(...tr);
+}
+CSV_ALIASES.barcode.push("штрих-код", "штрихкод товара", "ean", "ean13", "barcode", "barkod");
+CSV_ALIASES.brand.push("brend", "марка", "бренд товара");
+CSV_ALIASES.sku.push("kod", "артикул", "vendorcode");
 const hnorm = (x) => String(x || "").trim().toLowerCase().replace(/ё/g, "е").replace(/[\s_()\-,.]/g, "");
 
 async function importCsv(file) {
@@ -322,6 +332,9 @@ async function importCsv(file) {
   for (const k in CSV_ALIASES) col[k] = headers.findIndex((h) => CSV_ALIASES[k].map(hnorm).includes(h));
   if (col.name < 0 || col.price < 0) return toast(t("Нужны колонки «Название» и «Цена». Скачайте шаблон CSV."), "bad");
   const prepared = [], errors = [], seen = new Set();
+  let sciCodes = 0;
+  const known = new Set(Object.values(col).filter((x) => x >= 0));
+  const ignored = rows[0].map((h, idx) => [String(h).trim(), idx]).filter(([h, idx]) => h && !known.has(idx)).map(([h]) => h);
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     const get_ = (k) => (col[k] >= 0 ? String(r[col[k]] ?? "").trim() : "");
@@ -329,7 +342,9 @@ async function importCsv(file) {
     // Missing column or empty cell = "not provided": existing products keep their stock/cost, new ones start at 0.
     const name = get_("name"), price = n("price", NaN), cost = n("cost", null), stock = n("stock", null), minStock = n("minStock", "");
     if (!name || !Number.isFinite(price) || price < 0 || (cost !== null && !(Number.isFinite(cost) && cost >= 0)) || (stock !== null && !(Number.isFinite(stock) && stock >= 0))) { errors.push(i + 1); continue; }
-    const barcode = get_("barcode");
+    let barcode = get_("barcode").replace(/^'/, "").replace(/\.0+$/, "");
+    // Excel turns long numbers into 4,78E+12 and loses the digits: refuse to import a wrong code silently
+    if (/^\d+([.,]\d+)?e\+?\d+$/i.test(barcode)) { errors.push(i + 1); sciCodes++; continue; }
     const sig = barcode ? "b:" + barcode : "n:" + name.toLowerCase();
     if (seen.has(sig)) { errors.push(i + 1); continue; }
     seen.add(sig);
@@ -338,7 +353,10 @@ async function importCsv(file) {
   if (!prepared.length) return toast(t("В файле нет подходящих строк"), "bad");
   const find = (x) => (x.barcode && db.products.find((y) => (y.barcode || "") === x.barcode)) || db.products.find((y) => y.name.trim().toLowerCase() === x.name.toLowerCase());
   const nNew = prepared.filter((x) => !find(x)).length;
-  if (!(await confirmBox(t("Импорт: новых {a}, обновить существующих {b}. Строк с ошибками: {e}. Продолжить?", { a: nNew, b: prepared.length - nNew, e: errors.length })))) return;
+  let msg = t("Импорт: новых {a}, обновить существующих {b}. Строк с ошибками: {e}. Продолжить?", { a: nNew, b: prepared.length - nNew, e: errors.length });
+  if (ignored.length) msg += "\n" + t("Не распознаны колонки (будут пропущены): {c}", { c: ignored.join(", ") });
+  if (sciCodes) msg += "\n" + t("В {n} строках штрихкод испорчен Excel (вид 4,78E+12). Задайте колонке формат «Текст» и заполните заново.", { n: sciCodes });
+  if (!(await confirmBox(msg))) return;
   for (const x of prepared) {
     const p = find(x);
     if (p) {
@@ -423,6 +441,7 @@ function mount(root) {
     const l = st.recv.lines[int(el.dataset.rl)];
     if (!l) return;
     l[el.dataset.f] = el.value;
+    if (isCashier()) return; // cashiers have no cost/margin/sum cells
     // update only dependent cells to keep the caret in place
     const tr = el.closest("tr");
     const cost = num(l.cost), price = num(l.price);
@@ -442,7 +461,7 @@ function mount(root) {
   on(root, "click", "[data-doc]", (el) => {
     const d = receiptDocs().find((x) => x.docId === el.dataset.doc);
     if (!d) return;
-    modal({ title: t("Приёмка {i}", { i: d.invoice || fmtDate(d.date) }), ok: "", cancel: t("Закрыть"), body: `<div class="muted" style="margin-bottom:8px">${esc(fmtDateTime(d.date))} · ${esc(d.supplierName || "—")}</div><div class="tablewrap"><table><thead><tr><th>${esc(t("Товар"))}</th><th class="num">${esc(t("Кол-во"))}</th><th class="num">${esc(t("Закупка"))}</th><th class="num">${esc(t("Сумма"))}</th></tr></thead><tbody>${d.lines.map((l) => `<tr><td>${esc(l.productName)}</td><td class="num">${l.qty}</td><td class="num">${money(l.costAzn)}</td><td class="num">${money((cents(l.costAzn) * l.qty) / 100)}</td></tr>`).join("")}</tbody></table></div><div style="text-align:right;margin-top:10px"><b>${money(d.total)}</b></div>` });
+    modal({ title: t("Приёмка {i}", { i: d.invoice || fmtDate(d.date) }), ok: "", cancel: t("Закрыть"), body: `<div class="muted" style="margin-bottom:8px">${esc(fmtDateTime(d.date))} · ${esc(d.supplierName || "—")}</div><div class="tablewrap"><table><thead><tr><th>${esc(t("Товар"))}</th><th class="num">${esc(t("Кол-во"))}</th>${isCashier() ? "" : `<th class="num">${esc(t("Закупка"))}</th><th class="num">${esc(t("Сумма"))}</th>`}</tr></thead><tbody>${d.lines.map((l) => `<tr><td>${esc(l.productName)}</td><td class="num">${l.qty}</td>${isCashier() ? "" : `<td class="num">${money(l.costAzn)}</td><td class="num">${money((cents(l.costAzn) * l.qty) / 100)}</td>`}</tr>`).join("")}</tbody></table></div>${isCashier() ? "" : `<div style="text-align:right;margin-top:10px"><b>${money(d.total)}</b></div>`}` });
   });
   on(root, "click", "[data-docdel]", async (el) => {
     if (!(await requireAdmin(t("отмена приёмки")))) return;

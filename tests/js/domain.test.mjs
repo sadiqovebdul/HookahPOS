@@ -252,3 +252,28 @@ test("recently received goods are not 'dead stock'", () => {
   assert.equal(D.deadStock(30).find((x) => x.product.id === "a").lastSale, 0);
   assert.ok(old);
 });
+
+test("price changed at the till is what is charged, reported and refunded", () => {
+  fresh();
+  D.openShift(0, "x");
+  const { sale } = D.createSale({ lines: [{ productId: "a", qty: 2, priceAzn: 10 }, { productId: "b", qty: 1 }], tender: { cash: 100 }, user: "Анар" });
+  assert.equal(sale.lines[0].priceAzn, 10);
+  assert.equal(sale.lines[0].listPriceAzn, 12.5);
+  assert.equal(sale.lines[1].priceAzn, 0.1);
+  assert.equal(sale.lines[1].listPriceAzn, undefined);
+  assert.equal(sale.totalAzn, 20.1);
+  assert.equal(store.get("products", "a").price, 12.5); // the catalogue price is not touched
+  const r = D.createReturn(sale, [{ productId: "a", qty: 1 }]);
+  assert.equal(r.ret.refundAzn, 10);
+  const bad = D.createSale({ lines: [{ productId: "a", qty: 1, priceAzn: -5 }], tender: { cash: 50 } });
+  assert.equal(bad.sale.lines[0].priceAzn, 12.5); // negative price is ignored
+});
+
+test("shift figures can be restricted to one cashier", () => {
+  fresh();
+  const sh = D.openShift(0, "x").shift;
+  D.createSale({ lines: [{ productId: "a", qty: 1 }], tender: { cash: 12.5 }, user: "Анар" });
+  D.createSale({ lines: [{ productId: "a", qty: 2 }], tender: { cash: 25 }, user: "Лейла" });
+  assert.equal(D.shiftStats(sh).total, 37.5);
+  assert.equal(D.shiftStats(sh, (r) => r.user === "Анар").total, 12.5);
+});

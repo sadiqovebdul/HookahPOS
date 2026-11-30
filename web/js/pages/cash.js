@@ -1,7 +1,7 @@
 import { db, get, put } from "../store.js";
 import { $, $$, esc, uid, num, int, cents, r2, norm } from "../util.js";
 import { t, money, fmtNum, fmtCur, fmtDateTime } from "../i18n.js";
-import { toast, on, modal, confirmBox, head, pill } from "../ui.js";
+import { toast, on, modal, confirmBox, head, pill, promptBox } from "../ui.js";
 import { register, rerender, go } from "../router.js";
 import { activeProducts, findByCode, debtMap, createSale, calcTotals, currentShift, lowStock, minOf } from "../domain.js";
 import { session, isAdmin, hasAdmin, requireAdmin, audit, userName, isCashier } from "../auth.js";
@@ -64,7 +64,7 @@ function cartInfo() {
   const lines = [];
   for (const it of state.cart) {
     const p = get("products", it.productId);
-    if (p) lines.push({ p, qty: it.qty, priceAzn: p.price });
+    if (p) lines.push({ p, qty: it.qty, priceAzn: Number.isFinite(it.price) ? it.price : p.price, changed: Number.isFinite(it.price) && it.price !== p.price });
   }
   const gross = calcTotals(lines, 0).gross;
   const disc = discountAzn(gross);
@@ -173,7 +173,7 @@ function cartHtml() {
   const lines = info.lines.length
     ? info.lines
         .map(
-          ({ p, qty }) => `<div class="cartline"><div><div class="cartname">${esc(p.name)}</div><div class="cartdetail">${money(p.price)} × ${qty} = <b>${money((cents(p.price) * qty) / 100)}</b> · ${esc(t("ост."))} ${p.stock}</div><button class="linkbtn" data-rm="${p.id}">${esc(t("Убрать"))}</button></div><div class="qtybox"><button data-q="${p.id}" data-d="-1">−</button><input data-qi="${p.id}" value="${qty}" inputmode="numeric" aria-label="${esc(t("Количество"))}"><button data-q="${p.id}" data-d="1">+</button></div></div>`,
+          ({ p, qty, priceAzn, changed }) => `<div class="cartline"><div><div class="cartname">${esc(p.name)}</div><div class="cartdetail"><button class="linkbtn" data-pr="${p.id}" title="${esc(t("Изменить цену"))}" style="${changed ? "font-weight:800;color:var(--amber, #b7791f)" : ""}">${money(priceAzn)} ✎</button>${changed ? ` <s class="muted">${money(p.price)}</s>` : ""} × ${qty} = <b>${money((cents(priceAzn) * qty) / 100)}</b> · ${esc(t("ост."))} ${p.stock}</div><button class="linkbtn" data-rm="${p.id}">${esc(t("Убрать"))}</button></div><div class="qtybox"><button data-q="${p.id}" data-d="-1">−</button><input data-qi="${p.id}" value="${qty}" inputmode="numeric" aria-label="${esc(t("Количество"))}"><button data-q="${p.id}" data-d="1">+</button></div></div>`,
         )
         .join("")
     : `<div class="empty">${esc(t("Корзина пока пуста"))}</div>`;
@@ -256,6 +256,8 @@ async function scan(raw) {
       return;
     } else {
       state.q = "";
+      const inp0 = $("#scanInput");
+      if (inp0) inp0.value = "";
       refreshTiles();
       if (/^[0-9A-Za-z\-]{6,}$/.test(v) && (await confirmBox(t("Товар с кодом «{c}» не найден. Создать?", { c: v })))) {
         if (!(await requireAdmin(t("создание товара")))) return;
@@ -267,12 +269,10 @@ async function scan(raw) {
     }
   }
   state.q = "";
-  if (addToCart(p.id, qty)) {
-    const input = $("#scanInput");
-    if (input) input.value = "";
-    refreshTiles();
-    refreshCart();
-  }
+  const input = $("#scanInput");
+  if (input) input.value = "";
+  if (addToCart(p.id, qty)) refreshCart();
+  refreshTiles();
 }
 
 let paying = false;
@@ -306,7 +306,7 @@ async function payInner() {
   if (btn) btn.disabled = true;
   const rate = rateOf(curCur());
   const res = createSale({
-    lines: state.cart.map((c) => ({ productId: c.productId, qty: c.qty })),
+    lines: state.cart.map((c) => ({ productId: c.productId, qty: c.qty, priceAzn: Number.isFinite(c.price) ? c.price : undefined })),
     discountAzn: info.discount,
     customerId: state.customerId || null,
     tender: pv.tender,
@@ -360,6 +360,10 @@ function saleDone(sale) {
 function mount(root) {
   on(root, "click", "[data-add]", (el) => {
     if (addToCart(el.dataset.add)) {
+      // the search text is only a way to find the product: once it is in the cart, start clean
+      state.q = "";
+      const inp = $("#scanInput");
+      if (inp) inp.value = "";
       refreshCart();
       refreshTiles();
     }
@@ -367,7 +371,33 @@ function mount(root) {
   });
   on(root, "click", "[data-cat]", (el) => {
     state.cat = el.dataset.cat;
+    state.q = ""; // choosing a category must not be combined with an old search text
     $("#catalog").innerHTML = catalogHtml();
+    $("#scanInput")?.focus();
+  });
+  on(root, "click", "[data-pr]", async (el) => {
+    const c = state.cart.find((x) => x.productId === el.dataset.pr);
+    const p = c && get("products", c.productId);
+    if (!p) return;
+    const cur = Number.isFinite(c.price) ? c.price : p.price;
+    const raw = await promptBox(t("Новая цена за 1 шт, ₼"), { title: p.name, value: String(cur), hint: t("Обычная цена: {p}. Пустое поле или обычная цена — вернуть как в каталоге.", { p: money(p.price) }), ok: t("Применить") });
+    if (raw === null || raw === undefined) return;
+    const txt = String(raw).trim();
+    if (txt === "") { delete c.price; refreshCart(); refreshTiles(); $("#scanInput")?.focus(); return; }
+    const v = num(txt);
+    if (!Number.isFinite(v) || v < 0) return toast(t("Неверная цена"), "bad");
+    const nv = Math.round(v * 100) / 100;
+    if (nv === p.price) { delete c.price; }
+    else {
+      // a cashier may only lower the price within the discount limit; raising or a deeper cut needs the administrator
+      const lowest = p.price * (1 - (Number(db.settings.maxCashierDiscount) || 0) / 100);
+      if (isCashier() && (nv > p.price || nv < lowest - 1e-9) && !(await requireAdmin(t("изменение цены")))) return;
+      if (nv < (Number(p.cost) || 0) && !isCashier() && !(await confirmBox(t("Цена ниже закупки ({c}). Продолжить?", { c: money(p.cost) })))) return;
+      c.price = nv;
+      audit("price_change", `${p.name}: ${p.price} → ${nv}`);
+    }
+    refreshCart();
+    refreshTiles();
     $("#scanInput")?.focus();
   });
   on(root, "click", "[data-rm]", (el) => {
@@ -495,6 +525,12 @@ function mount(root) {
     refreshTiles();
   });
   scanInput?.focus();
+}
+
+/** Called when the cashier leaves the sales screen: next visit starts with an empty search and "all" category. */
+export function resetCashSearch() {
+  state.q = "";
+  state.cat = "*";
 }
 
 /** Global shortcuts + "type anywhere to search" (barcode scanners just type). */

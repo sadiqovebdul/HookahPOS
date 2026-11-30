@@ -3,9 +3,9 @@ import { $, $$, esc } from "./util.js";
 import { t, getLang, setLang, fmtLongDate, money } from "./i18n.js";
 import { toast, blockScreen, unblock, on } from "./ui.js";
 import { setRoot, go, rerender, allPages, currentPage, setBeforeGo, onNavigate } from "./router.js";
-import { session, isCashier, isAdmin, hasAdmin, requireAdmin, loginScreen, logout, users, audit, userName } from "./auth.js";
+import { session, isCashier, isAdmin, hasAdmin, requireAdmin, loginScreen, logout, users, audit, userName, mine } from "./auth.js";
 import { currentShift, shiftStats } from "./domain.js";
-import { installCashHotkeys } from "./pages/cash.js";
+import { installCashHotkeys, resetCashSearch } from "./pages/cash.js";
 import "./pages/products.js";
 import "./pages/customers.js";
 import "./pages/suppliers.js";
@@ -17,7 +17,7 @@ import "./pages/settings.js";
 const THEMES = ["light", "dark", "midnight"];
 const THEME_ICON = { light: "☀️", dark: "🌙", midnight: "🌌" };
 const NAV = ["cash", "products", "customers", "suppliers", "history", "shift", "reports", "settings"];
-const ADMIN_PAGES = new Set(["reports", "settings"]);
+const ADMIN_PAGES = new Set(["reports", "settings", "suppliers"]); // cashiers must not see purchase prices / supplier turnover
 
 const theme = () => document.documentElement.getAttribute("data-theme") || "light";
 function setTheme(v) {
@@ -54,7 +54,7 @@ function shiftBox() {
     el.innerHTML = `<b>${esc(t("Смена не открыта"))}</b><button class="small primary" data-page-go="shift" style="margin-top:6px">${esc(t("Открыть смену"))}</button>`;
     return;
   }
-  const st = shiftStats(sh);
+  const st = shiftStats(sh, isCashier() ? mine : null);
   el.innerHTML = `<b>${esc(t("Смена №{n}", { n: sh.number }))} <span class="pill green">${esc(t("открыта"))}</span></b><div class="muted">${esc(t("Чеков"))}: ${st.count} · ${money(st.net)}</div>`;
 }
 
@@ -94,12 +94,15 @@ setBeforeGo(async (id) => {
   if (ADMIN_PAGES.has(id)) {
     if (isCashier()) return false;
     if (id === "settings") return id === currentPage() || requireAdmin(t("настройки"), { fresh: true }); // password on every entry
-    if (hasAdmin() && !isAdmin()) return requireAdmin(t("отчёты"));
+    if (hasAdmin() && !isAdmin()) return requireAdmin(id === "suppliers" ? t("поставщики") : t("отчёты"));
   }
   return true;
 });
 
+let lastPage = "";
 onNavigate((id) => {
+  if (lastPage === "cash" && id !== "cash") resetCashSearch();
+  lastPage = id;
   $$(".navbtn").forEach((b) => b.classList.toggle("active", b.dataset.page === id));
   shiftBox();
 });
