@@ -37,6 +37,9 @@ const (
 // mobileListen is a variable so tests can bind a random loopback port.
 var mobileListen = "0.0.0.0:17832"
 
+// runInstaller starts the downloaded installer; tests replace it so no real program is ever run.
+var runInstaller = startInstaller
+
 // ---------------------------------------------------------------- config
 
 type config struct {
@@ -743,7 +746,7 @@ func (a *app) launchInstaller(name string, exe []byte, sums string) error {
 		return err
 	}
 	log.Printf("starting installer %s", path)
-	return startInstaller(path)
+	return runInstaller(path)
 }
 
 // scheduleQuit asks main() to exit shortly (after the HTTP answer went out) so the

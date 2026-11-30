@@ -16,6 +16,11 @@ import (
 	"testing"
 )
 
+func init() {
+	// Tests must never start a real installer.
+	runInstaller = func(path string) error { return nil }
+}
+
 func newTestApp(t *testing.T) (*app, http.Handler) {
 	t.Helper()
 	dir := t.TempDir()
