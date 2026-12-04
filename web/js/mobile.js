@@ -115,7 +115,8 @@ function draw() {
   document.documentElement.lang = getLang();
   document.getElementById("app").innerHTML = `<header><h1>${esc(hasData ? db.settings.storeName || "Hookah POS" : "Hookah POS")}</h1>${["ru", "az", "en"].map((l) => `<button data-lang="${l}" class="${l === getLang() ? "on" : ""}" style="padding:6px 9px;min-height:36px">${l.toUpperCase()}</button>`).join("")}<button data-act="refresh" aria-label="${esc(t("Обновить"))}">${st.busy ? "…" : "⟳"}</button></header>
 ${st.error ? `<div class="err">${esc(st.error)}</div>` : ""}
-${hasData ? `<div class="row" role="tablist">${opts.map(([v, l]) => `<button data-range="${v}" class="${st.range === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div><div class="hint" style="margin:-4px 0 10px">${esc(upd)}</div>${body()}` : ""}`;
+${hasData ? `<div class="row" role="tablist">${opts.map(([v, l]) => `<button data-range="${v}" class="${st.range === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div><div class="hint" style="margin:-4px 0 10px">${esc(upd)}</div>${body()}` : ""}
+<div class="hint" style="text-align:center;margin-top:18px">${esc(t("Техподдержка"))}: <a href="tel:+994553292530" style="color:inherit">+994-55-329-25-30</a> · <a href="https://wa.me/994553292530" target="_blank" rel="noopener noreferrer" style="color:inherit">WhatsApp</a></div>`;
 }
 
 document.addEventListener("click", (e) => {

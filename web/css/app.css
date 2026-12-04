@@ -143,6 +143,10 @@ aside {
 .shiftbox b { display: block; font-size: 13px; margin-bottom: 4px; }
 .main { padding: 24px; min-width: 0; flex: 1; max-width: 1500px; margin: 0 auto; width: 100%; }
 .app-footer { text-align: center; color: var(--muted); font-size: 11px; padding: 14px 8px; border-top: 1px solid var(--line); }
+.app-footer a { color: inherit; text-decoration: none; font-weight: 600; }
+.app-footer a:hover { text-decoration: underline; }
+.app-footer .support { white-space: nowrap; }
+.app-footer .wa { display: inline-block; vertical-align: -4px; margin-left: 2px; }
 
 /* ---------- page parts ---------- */
 .pagehead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }

@@ -1,13 +1,13 @@
 ﻿; HookahPOS installer script (Inno Setup 6.3 or newer).
 ; This file MUST stay UTF-8 *with BOM* - it contains Cyrillic text and a Cyrillic file name.
-; The version is passed by the build: ISCC /DAppVersion=1.4.0 installer\HookahPOS.iss
+; The version is passed by the build: ISCC /DAppVersion=1.4.1 installer\HookahPOS.iss
 
 #if Ver < 0x06030000
   #error Inno Setup 6.3 or newer is required.
 #endif
 
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.4.1"
 #endif
 #define AppName "HookahPOS"
 #define AppPublisher "Abo Team MMC"
