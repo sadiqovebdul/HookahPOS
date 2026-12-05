@@ -1,5 +1,121 @@
 // Русский текст — ключ. [азербайджанский, английский]. Нет записи — показывается русский.
 export const DICT = {
+ "Вставьте ключ": [
+  "Açarı daxil edin",
+  "Paste the key"
+ ],
+ "Этот ключ выдан для другого компьютера. Сообщите код этого компьютера, чтобы получить новый ключ.": [
+  "Bu açar başqa kompüter üçün verilib. Yeni açar almaq üçün bu kompüterin kodunu bildirin.",
+  "This key was issued for another computer. Send the code of this computer to get a new key."
+ ],
+ "Это не похоже на ключ. Скопируйте его целиком, начиная с HP1.": [
+  "Bu açara oxşamır. Onu HP1. ilə başlayaraq tam köçürün.",
+  "This does not look like a key. Copy it completely, starting with HP1."
+ ],
+ "Ключ недействителен (подпись не подходит). Проверьте, что скопировали его без изменений.": [
+  "Açar etibarsızdır (imza uyğun deyil). Onu dəyişmədən köçürdüyünüzü yoxlayın.",
+  "The key is not valid (signature mismatch). Make sure you copied it without changes."
+ ],
+ "Срок этого ключа уже истёк. Нужен новый ключ.": [
+  "Bu açarın müddəti artıq bitib. Yeni açar lazımdır.",
+  "This key has already expired. A new key is needed."
+ ],
+ "Не удалось проверить ключ": [
+  "Açarı yoxlamaq mümkün olmadı",
+  "Could not check the key"
+ ],
+ "Пробный период: {n} дн.": [
+  "Sınaq dövrü: {n} gün",
+  "Trial: {n} d."
+ ],
+ "Лицензия: {n} дн.": [
+  "Lisenziya: {n} gün",
+  "License: {n} d."
+ ],
+ "Лицензия": [
+  "Lisenziya",
+  "License"
+ ],
+ "Пробный период (14 дней) закончился": [
+  "Sınaq dövrü (14 gün) bitdi",
+  "The trial period (14 days) is over"
+ ],
+ "Срок лицензии истёк": [
+  "Lisenziyanın müddəti bitib",
+  "The license has expired"
+ ],
+ "Ключ выдан для другого компьютера": [
+  "Açar başqa kompüter üçün verilib",
+  "The key was issued for another computer"
+ ],
+ "Чтобы продолжить работу, введите лицензионный ключ. Ваши данные в безопасности и ничего не потеряется.": [
+  "İşi davam etdirmək üçün lisenziya açarını daxil edin. Məlumatlarınız qorunur, heç nə itməyəcək.",
+  "To continue, enter the license key. Your data is safe and nothing will be lost."
+ ],
+ "Код этого компьютера — сообщите его, чтобы получить ключ": [
+  "Bu kompüterin kodu — açar almaq üçün onu bildirin",
+  "Code of this computer — send it to get a key"
+ ],
+ "Лицензионный ключ": [
+  "Lisenziya açarı",
+  "License key"
+ ],
+ "Активировать": [
+  "Aktivləşdir",
+  "Activate"
+ ],
+ "Скачать копию данных": [
+  "Məlumatların surətini yüklə",
+  "Download a copy of the data"
+ ],
+ "Выделите и скопируйте вручную": [
+  "Seçib əl ilə köçürün",
+  "Select and copy manually"
+ ],
+ "Лицензия активна": [
+  "Lisenziya aktivdir",
+  "License is active"
+ ],
+ "Бессрочная": [
+  "Müddətsiz",
+  "No expiry"
+ ],
+ "Действует до {d} (осталось дней: {n})": [
+  "{d} tarixinədək qüvvədədir (qalıb: {n} gün)",
+  "Valid until {d} ({n} days left)"
+ ],
+ "Пробный период: осталось дней: {n} (до {d}). После этого программа перестанет работать без ключа.": [
+  "Sınaq dövrü: {n} gün qalıb ({d} tarixinədək). Bundan sonra proqram açarsız işləməyəcək.",
+  "Trial: {n} days left (until {d}). After that the program stops working without a key."
+ ],
+ "Новый ключ (продление)": [
+  "Yeni açar (uzatma)",
+  "New key (renewal)"
+ ],
+ "Код скопирован": [
+  "Kod köçürüldü",
+  "Code copied"
+ ],
+ "Выделите код и скопируйте вручную": [
+  "Kodu seçib əl ilə köçürün",
+  "Select the code and copy it manually"
+ ],
+ "Лицензия активирована": [
+  "Lisenziya aktivləşdirildi",
+  "License activated"
+ ],
+ "Дата на компьютере сдвинута назад. Верните правильную дату.": [
+  "Kompüterdə tarix geri çəkilib. Düzgün tarixi qaytarın.",
+  "The computer date was set back. Restore the correct date."
+ ],
+ "Пробный период: осталось дней: {n}. Ключ вводится в Настройки → Лицензия.": [
+  "Sınaq dövrü: {n} gün qalıb. Açar Parametrlər → Lisenziya bölməsində daxil edilir.",
+  "Trial: {n} days left. Enter the key in Settings → License."
+ ],
+ "Лицензия заканчивается через дней: {n}. Продлите её в Настройки → Лицензия.": [
+  "Lisenziya {n} gündən sonra bitir. Parametrlər → Lisenziya bölməsində uzadın.",
+  "The license ends in {n} days. Renew it in Settings → License."
+ ],
  "Техподдержка": [
   "Texniki dəstək",
   "Support"

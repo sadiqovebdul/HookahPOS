@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func init() {
@@ -30,6 +31,7 @@ func newTestApp(t *testing.T) (*app, http.Handler) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	a := &app{db: db, dir: dir}
+	a.lic = newLicenseMgr(dir, false, time.Now())
 	return a, a.handler()
 }
 

@@ -29,7 +29,7 @@ import (
 //go:embed web/*
 var appFiles embed.FS
 
-// version is injected by the build: -ldflags "-X main.version=1.4.1".
+// version is injected by the build: -ldflags "-X main.version=1.5.0".
 var version = "dev"
 
 const (
@@ -70,6 +70,10 @@ type app struct {
 	mobileErr   string
 	mobileFails map[string]*failBucket
 	quit        chan struct{}
+
+	// license.go
+	lic *licenseMgr
+	now func() time.Time // nil = time.Now (tests)
 }
 
 // dataDir returns %APPDATA%\HookahPOS (or HOOKAHPOS_DATA_DIR, used by tests).
@@ -481,8 +485,10 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("/api/backups/restore", a.restoreHandler)
 	mux.HandleFunc("/api/info", a.infoHandler)
 	a.extraRoutes(mux)
+	mux.HandleFunc("/api/license", a.licenseHandler)
+	mux.HandleFunc("/api/license/activate", a.licenseActivateHandler)
 	mux.HandleFunc("/", serveStatic)
-	return guard(mux)
+	return guard(a.licenseGate(mux))
 }
 
 // ---------------------------------------------------------------- backups
@@ -638,6 +644,7 @@ func main() {
 			"\nПоследние копии лежат в подпапке backups.\n\nОшибка: " + err.Error())
 	}
 	a := &app{db: db, dir: dir, quit: make(chan struct{}, 1)}
+	a.lic = newLicenseMgr(dir, os.Getenv("HOOKAHPOS_DATA_DIR") == "", time.Now())
 	a.loadConfig()
 	a.applyMobile()
 	log.Printf("HookahPOS %s started, data: %s", version, dir)

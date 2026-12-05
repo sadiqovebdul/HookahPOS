@@ -447,6 +447,10 @@ func (a *app) mobileData(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "too many attempts, wait a minute", http.StatusTooManyRequests)
 		return
 	}
+	if !a.licenseActive() {
+		writeJSON(w, http.StatusPaymentRequired, map[string]any{"error": "license"})
+		return
+	}
 	a.mu.Lock()
 	token := a.cfg.MobileToken
 	enabled := a.cfg.MobileEnabled

@@ -2,7 +2,10 @@
 
 package main
 
-import "log"
+import (
+	"log"
+	"os"
+)
 
 // Non-Windows stubs exist only so the server logic can be compiled and tested on any OS.
 
@@ -15,3 +18,16 @@ func startInstaller(path string) error {
 	log.Printf("would start installer %s", path)
 	return nil
 }
+
+// machineGUID identifies this computer for licensing (Linux: /etc/machine-id; used by tests only).
+func machineGUID() string {
+	if v := os.Getenv("HOOKAHPOS_MACHINE_GUID"); v != "" {
+		return v
+	}
+	b, _ := os.ReadFile("/etc/machine-id")
+	return string(b)
+}
+
+func regReadString(sub, name string) string { return "" }
+
+func regWriteString(sub, name, value string) {}

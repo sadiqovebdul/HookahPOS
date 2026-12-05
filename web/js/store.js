@@ -237,6 +237,7 @@ async function flush() {
     setStatus("conflict");
     return false;
   }
+  if (res.status === 402) window.dispatchEvent(new Event("hookah-license")); // trial / license is over
   if (!res.ok) return failed();
   rev = (await res.json()).rev;
   // Clear only what we actually sent (more edits may have arrived meanwhile).

@@ -300,3 +300,6 @@ td input.cell { height: 34px; width: 92px; border: 1px solid var(--line); border
   .formgrid, .formgrid.three { grid-template-columns: 1fr; }
 }
 @media print { .topbar, aside, .app-footer, .toast, .modalback { display: none !important; } }
+.lic-lock { z-index: 200; }
+.chip-btn.lic { color: var(--accent-text); background: var(--accent-soft); border-color: transparent; font-weight: 600; }
+.chip-btn.lic.warn { color: var(--amber); background: var(--amber-soft); }

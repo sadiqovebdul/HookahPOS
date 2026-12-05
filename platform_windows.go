@@ -52,3 +52,61 @@ func startInstaller(path string) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000008 | 0x00000200} // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 	return cmd.Start()
 }
+
+const keyWow64_64 = 0x100
+
+// machineGUID is the Windows MachineGuid (stable for the installation of Windows).
+func machineGUID() string {
+	return regRead(syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\Microsoft\Cryptography`, "MachineGuid", keyWow64_64)
+}
+
+func regRead(root syscall.Handle, sub, name string, extra uint32) string {
+	p, err := syscall.UTF16PtrFromString(sub)
+	if err != nil {
+		return ""
+	}
+	var h syscall.Handle
+	if syscall.RegOpenKeyEx(root, p, 0, syscall.KEY_READ|extra, &h) != nil {
+		return ""
+	}
+	defer syscall.RegCloseKey(h)
+	n, _ := syscall.UTF16PtrFromString(name)
+	var typ, size uint32
+	if syscall.RegQueryValueEx(h, n, nil, &typ, nil, &size) != nil || size == 0 || size > 1<<16 {
+		return ""
+	}
+	buf := make([]uint16, size/2+2)
+	size = uint32(len(buf) * 2)
+	if syscall.RegQueryValueEx(h, n, nil, &typ, (*byte)(unsafe.Pointer(&buf[0])), &size) != nil {
+		return ""
+	}
+	return syscall.UTF16ToString(buf)
+}
+
+func regReadString(sub, name string) string {
+	return regRead(syscall.HKEY_CURRENT_USER, sub, name, 0)
+}
+
+func regWriteString(sub, name, value string) {
+	p, err := syscall.UTF16PtrFromString(sub)
+	if err != nil {
+		return
+	}
+	n, _ := syscall.UTF16PtrFromString(name)
+	v, err := syscall.UTF16FromString(value)
+	if err != nil || len(v) == 0 {
+		return
+	}
+	adv := syscall.NewLazyDLL("advapi32.dll")
+	var h syscall.Handle
+	var disp uint32
+	const keyWrite = 0x20006
+	// RegCreateKeyExW(HKEY_CURRENT_USER, sub, 0, NULL, 0, KEY_WRITE, NULL, &h, &disp)
+	r, _, _ := adv.NewProc("RegCreateKeyExW").Call(uintptr(syscall.HKEY_CURRENT_USER), uintptr(unsafe.Pointer(p)), 0, 0, 0, keyWrite, 0, uintptr(unsafe.Pointer(&h)), uintptr(unsafe.Pointer(&disp)))
+	if r != 0 {
+		return
+	}
+	defer syscall.RegCloseKey(h)
+	// RegSetValueExW(h, name, 0, REG_SZ, data, bytes)
+	adv.NewProc("RegSetValueExW").Call(uintptr(h), uintptr(unsafe.Pointer(n)), 0, syscall.REG_SZ, uintptr(unsafe.Pointer(&v[0])), uintptr(len(v)*2))
+}

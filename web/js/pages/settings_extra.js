@@ -4,6 +4,7 @@ import { t, fmtDateTime } from "../i18n.js";
 import { toast, blockScreen, on } from "../ui.js";
 import { requireAdmin, audit } from "../auth.js";
 import { qrSvg } from "../qr.js";
+import * as license from "../license.js";
 
 const J = { "Content-Type": "application/json" };
 const post = (url, body = {}) => fetch(url, { method: "POST", headers: J, body: JSON.stringify(body) }).then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j })));
@@ -14,7 +15,7 @@ let upd = { state: "idle", msg: "" }; // idle | checking | none | newer | error 
 let current = "";
 
 export function extraHtml() {
-  return `<section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
+  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
 }
 
 function backupPanel() {
@@ -56,6 +57,7 @@ function updatePanel() {
 
 function paint() {
   const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  set("xLicense", license.panelHtml());
   set("xBackup", backupPanel());
   set("xMobile", mobilePanel());
   set("xUpdate", updatePanel());
@@ -63,7 +65,7 @@ function paint() {
 
 export async function loadExtra() {
   try {
-    const [i, m] = await Promise.all([fetch("/api/info").then((r) => r.json()), fetch("/api/mobile").then((r) => r.json())]);
+    const [i, m] = await Promise.all([fetch("/api/info").then((r) => r.json()), fetch("/api/mobile").then((r) => r.json()), license.fetchLic()]);
     extra = i.extra || {};
     mobile = m;
     current = i.version || "";
@@ -87,7 +89,16 @@ function updateDone(version) {
 export function mountExtra(root) {
   on(root, "click", "[data-x]", async (el) => {
     const a = el.dataset.x;
-    if (a === "dir-save" || a === "dir-off") {
+    if (a === "lic-copy") {
+      try { await navigator.clipboard.writeText(license.lic.machineId); toast(t("Код скопирован")); } catch { toast(t("Выделите код и скопируйте вручную"), "bad"); }
+    } else if (a === "lic-go") {
+      const res = await license.activate(document.getElementById("xLicKey").value);
+      if (!res.ok) return toast(res.message, "bad");
+      audit("license", res.license.unlimited ? "unlimited" : res.license.expires);
+      license.refreshChip();
+      toast(t("Лицензия активирована"));
+      paint();
+    } else if (a === "dir-save" || a === "dir-off") {
       if (!(await requireAdmin(t("папка резервных копий")))) return;
       const dir = a === "dir-off" ? "" : document.getElementById("xDir").value.trim();
       if (a === "dir-save" && !dir) return toast(t("Укажите путь к папке"), "bad");
