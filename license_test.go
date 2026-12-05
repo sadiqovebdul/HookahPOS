@@ -247,12 +247,14 @@ func TestAddMonths(t *testing.T) {
 }
 
 func TestMachineIDStable(t *testing.T) {
-	t.Setenv("HOOKAHPOS_MACHINE_GUID", "ABC-123")
+	old := guidFunc
+	t.Cleanup(func() { guidFunc = old })
+	guidFunc = func() string { return "ABC-123" }
 	a, b := machineID(), machineID()
 	if a != b || lic.NormalizeMachine(a) != a {
 		t.Fatalf("bad machine id %q", a)
 	}
-	t.Setenv("HOOKAHPOS_MACHINE_GUID", "ABC-124")
+	guidFunc = func() string { return "ABC-124" }
 	if machineID() == a {
 		t.Fatal("different computers must differ")
 	}

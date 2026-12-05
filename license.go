@@ -37,6 +37,7 @@ const licensePublicKey = "WBI0+DtIK1Qk4APN6+GHmalmYBeEsrANT5cPBd2q9f8="
 var (
 	licPub        = mustPub(licensePublicKey)
 	machineIDFunc = machineID
+	guidFunc      = machineGUID
 	licHMACKey    = []byte("HookahPOS/license-record/v1/Abo-Team-MMC")
 )
 
@@ -50,7 +51,7 @@ func mustPub(b64 string) ed25519.PublicKey {
 
 // machineID is a short stable code of this computer (derived from the Windows MachineGuid).
 func machineID() string {
-	g := strings.ToLower(strings.TrimSpace(machineGUID()))
+	g := strings.ToLower(strings.TrimSpace(guidFunc()))
 	if g == "" {
 		h, _ := os.Hostname()
 		g = "host:" + strings.ToLower(h)
