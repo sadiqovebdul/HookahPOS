@@ -1,0 +1,47 @@
+name: General cash desk test
+
+# Runs the whole program in a real browser after every change (push / pull request): green or red mark on the commit.
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+          cache: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build the program for the test
+        run: |
+          go mod tidy
+          go mod download
+          bash tests/e2e/build_test_binary.sh
+
+      - name: Install the test browser
+        working-directory: tests/e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Run the general test
+        working-directory: tests/e2e
+        run: node run_all.js

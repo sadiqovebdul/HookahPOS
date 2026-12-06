@@ -5,3 +5,6 @@ dist/
 *.db-wal
 *.log
 *.key
+tests/e2e/node_modules/
+tests/e2e/hookah_linux
+tests/e2e/package-lock.json

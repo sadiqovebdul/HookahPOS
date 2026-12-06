@@ -1,0 +1,7 @@
+{
+  "name": "hookahpos-e2e",
+  "private": true,
+  "description": "General browser test of the HookahPOS cash desk",
+  "scripts": { "test": "node run_all.js" },
+  "dependencies": { "playwright": "^1.49.1" }
+}
