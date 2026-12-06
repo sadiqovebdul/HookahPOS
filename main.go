@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -29,7 +32,7 @@ import (
 //go:embed web/*
 var appFiles embed.FS
 
-// version is injected by the build: -ldflags "-X main.version=1.5.0".
+// version is injected by the build: -ldflags "-X main.version=1.6.0".
 var version = "dev"
 
 const (
@@ -51,9 +54,10 @@ const (
 //	expenses    — cash taken out of / put into the till outside of sales
 //	orders      — purchase orders to suppliers
 //	audit       — who did what (price changes, discounts, deletions, logins)
+//	costs       — shop running costs entered by the owner (rent, salaries, …), see web/js/pages/costs.js
 var collections = []string{
 	"products", "customers", "suppliers", "sales", "returns", "payments", "purchases",
-	"adjustments", "shifts", "expenses", "orders", "audit",
+	"adjustments", "shifts", "expenses", "orders", "audit", "costs",
 }
 
 // app owns the database and the folder where the database and its backups live.
@@ -70,6 +74,10 @@ type app struct {
 	mobileErr   string
 	mobileFails map[string]*failBucket
 	quit        chan struct{}
+
+	// restart handling: boot identifies this process; clientSeen is set when a browser window talks to it
+	boot       string
+	clientSeen atomic.Int64
 
 	// license.go
 	lic *licenseMgr
@@ -620,6 +628,12 @@ func fatal(text string) {
 	os.Exit(1)
 }
 
+func newBootID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
 func main() {
 	if runtime.GOOS != "windows" {
 		log.Fatal("HookahPOS desktop build is intended for Windows")
@@ -630,10 +644,21 @@ func main() {
 	}
 	setupLog(dir)
 
+	// After an update/reinstall the installer starts us with --restarted: the old window (if it is still
+	// open) reloads itself onto the new version, so a second window must not be opened next to it.
+	restarted := false
+	for _, arg := range os.Args[1:] {
+		if arg == "--restarted" {
+			restarted = true
+		}
+	}
+
 	// Check the port first: if HookahPOS is already running, just open its window.
 	ln, err := net.Listen("tcp", listenAddr)
 	if err != nil {
-		openBrowser(appURL)
+		if !restarted {
+			openBrowser(appURL)
+		}
 		time.Sleep(500 * time.Millisecond)
 		return
 	}
@@ -643,7 +668,7 @@ func main() {
 		fatal("Не удалось открыть базу данных HookahPOS.\n\nПапка: " + dir +
 			"\nПоследние копии лежат в подпапке backups.\n\nОшибка: " + err.Error())
 	}
-	a := &app{db: db, dir: dir, quit: make(chan struct{}, 1)}
+	a := &app{db: db, dir: dir, quit: make(chan struct{}, 1), boot: newBootID()}
 	a.lic = newLicenseMgr(dir, os.Getenv("HOOKAHPOS_DATA_DIR") == "", time.Now())
 	a.loadConfig()
 	a.applyMobile()
@@ -664,7 +689,19 @@ func main() {
 			log.Printf("HTTP server: %v", e)
 		}
 	}()
-	openBrowser(appURL)
+	if restarted {
+		go func() {
+			// Give an already open window time to reconnect; open a new one only if nobody does.
+			for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
+				if a.clientSeen.Load() > 0 {
+					return
+				}
+			}
+			openBrowser(appURL)
+		}()
+	} else {
+		openBrowser(appURL)
+	}
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)

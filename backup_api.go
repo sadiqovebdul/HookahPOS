@@ -174,7 +174,9 @@ func (a *app) restoreHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) infoHandler(w http.ResponseWriter, r *http.Request) {
+	a.clientSeen.Store(time.Now().UnixNano())
 	writeJSON(w, http.StatusOK, map[string]any{
+		"boot":      a.boot,
 		"version":   version,
 		"dataDir":   a.dir,
 		"backupDir": a.backupDir(),

@@ -5,7 +5,7 @@
 // second window can never overwrite newer data.
 import { uid } from "./util.js";
 
-export const COLLS = ["products", "customers", "suppliers", "sales", "returns", "payments", "purchases", "adjustments", "shifts", "expenses", "orders", "audit"];
+export const COLLS = ["products", "customers", "suppliers", "sales", "returns", "payments", "purchases", "adjustments", "shifts", "expenses", "orders", "audit", "costs"];
 const LEGACY_KEY = "hookah_pos_local_v1";
 
 export const DEFAULT_CATEGORIES = [
@@ -81,6 +81,7 @@ function normalizeSettings(raw) {
   s.rates.AZN = 1;
   if (!Array.isArray(s.categories) || !s.categories.length) s.categories = DEFAULT_CATEGORIES.slice();
   if (!Array.isArray(s.users)) s.users = [];
+  if (!Array.isArray(s.recurringCosts)) s.recurringCosts = [];
   // Old versions kept one admin password as adminHash/adminSalt (salted SHA-256).
   if (s.adminHash && s.adminSalt && !s.users.length) {
     s.users.push({ id: uid(), name: "Администратор", role: "admin", alg: "sha256", salt: s.adminSalt, hash: s.adminHash });

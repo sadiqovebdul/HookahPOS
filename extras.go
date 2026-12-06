@@ -46,6 +46,8 @@ type config struct {
 	ExtraBackupDir string `json:"extraBackupDir"`
 	MobileEnabled  bool   `json:"mobileEnabled"`
 	MobileToken    string `json:"mobileToken"`
+	TelegramToken  string `json:"telegramToken,omitempty"` // bot token: stays on this computer, never sent to the browser
+	TelegramChat   string `json:"telegramChat,omitempty"`
 }
 
 type extraStatus struct {
@@ -212,15 +214,22 @@ func (a *app) extraRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update/check", a.updateCheckHandler)
 	mux.HandleFunc("/api/update/install", a.updateInstallHandler)
 	mux.HandleFunc("/api/update/upload", a.updateUploadHandler)
+	mux.HandleFunc("/api/telegram", a.telegramSettingsHandler)
+	mux.HandleFunc("/api/telegram/detect", a.telegramDetectHandler)
+	mux.HandleFunc("/api/telegram/send", a.telegramSendHandler)
 }
 
 func readJSONBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	return readJSONBodyN(w, r, v, 8192)
+}
+
+func readJSONBodyN(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return false
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	body, err := io.ReadAll(r.Body)
 	if err != nil || (len(body) > 0 && json.Unmarshal(body, v) != nil) {
 		http.Error(w, "bad request", http.StatusBadRequest)

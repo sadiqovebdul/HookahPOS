@@ -277,3 +277,130 @@ test("shift figures can be restricted to one cashier", () => {
   assert.equal(D.shiftStats(sh).total, 37.5);
   assert.equal(D.shiftStats(sh, (r) => r.user === "Анар").total, 12.5);
 });
+
+/* ---------------- bundles ---------------- */
+function bundleFixture() {
+  const x = fresh();
+  store.put("products", { id: "k", name: "Набор кальянщика", price: 100, cost: 0, stock: 0, category: "Кальяны", active: true, bundle: [{ productId: "a", qty: 2 }, { productId: "b", qty: 1 }] });
+  D.refreshBundles();
+  D.openShift(0, "x");
+  return x;
+}
+
+test("bundle stock and cost come from the components", () => {
+  bundleFixture();
+  const k = store.get("products", "k");
+  assert.equal(k.stock, 5); // a:10/2=5, b:5/1=5
+  assert.equal(k.cost, 16.05); // 2*8 + 0.05
+  store.get("products", "b").stock = 3;
+  D.refreshBundles();
+  assert.equal(k.stock, 3);
+});
+
+test("selling a bundle takes the components out, voiding puts them back", () => {
+  bundleFixture();
+  const { sale } = D.createSale({ lines: [{ productId: "k", qty: 2 }], tender: { cash: 200 } });
+  assert.equal(sale.totalAzn, 200);
+  assert.equal(sale.lines[0].costAzn, 16.05);
+  assert.equal(store.get("products", "a").stock, 6);
+  assert.equal(store.get("products", "b").stock, 3);
+  assert.equal(store.get("products", "k").stock, 3);
+  D.voidSale(sale, "test", "x");
+  assert.equal(store.get("products", "a").stock, 10);
+  assert.equal(store.get("products", "b").stock, 5);
+  assert.equal(store.get("products", "k").stock, 5);
+});
+
+test("a bundle cannot be sold beyond what its components allow, and shares stock with single sales", () => {
+  bundleFixture();
+  const r = D.createSale({ lines: [{ productId: "k", qty: 6 }], tender: { cash: 1000 } });
+  assert.equal(r.error, "stock");
+  assert.equal(r.product.id, "a");
+  // 4 coal sold separately leaves 6 -> only 3 bundles
+  D.createSale({ lines: [{ productId: "a", qty: 4 }], tender: { cash: 100 } });
+  assert.equal(store.get("products", "k").stock, 3);
+  assert.equal(D.createSale({ lines: [{ productId: "k", qty: 4 }, ], tender: { cash: 1000 } }).error, "stock");
+});
+
+test("returning a bundle puts the parts back; deleting the return takes them out again", () => {
+  bundleFixture();
+  const { sale } = D.createSale({ lines: [{ productId: "k", qty: 2 }], tender: { cash: 200 } });
+  const { ret } = D.createReturn(sale, [{ productId: "k", qty: 1 }], { method: "cash", user: "x" });
+  assert.equal(ret.refundAzn, 100);
+  assert.equal(store.get("products", "a").stock, 8);
+  assert.equal(store.get("products", "b").stock, 4);
+  assert.equal(D.deleteReturn(ret).ok, true);
+  assert.equal(store.get("products", "a").stock, 6);
+});
+
+test("bundles are not stock items: no receiving, write-off, stock value or reorder", () => {
+  bundleFixture();
+  const k = store.get("products", "k");
+  assert.equal(D.adjustStock(k, -1).error, "bundle");
+  assert.equal(D.receiveGoods({ lines: [{ productId: "k", qty: 1, cost: 1 }] }).error, "bad_line");
+  const v = D.stockValue();
+  assert.equal(v.units, 15); // 10 coal + 5 flasks, the bundle is not counted twice
+  assert.ok(!D.lowStock().some((p) => p.id === "k"));
+  assert.ok(D.bundleUsedBy("a").length === 1 && D.productHasHistory("a"));
+});
+
+test("movement history of a component shows the bundle sale", () => {
+  bundleFixture();
+  D.createSale({ lines: [{ productId: "k", qty: 1 }], tender: { cash: 100 } });
+  const m = D.movements("a");
+  assert.deepEqual(m.map((r) => [r.type, r.qty]), [["sale", -2]]);
+});
+
+/* ---------------- shop costs ---------------- */
+test("costs reduce the net profit of the period", () => {
+  fresh();
+  D.openShift(0, "x");
+  D.createSale({ lines: [{ productId: "a", qty: 4 }], tender: { cash: 50 } }); // revenue 50, cogs 32, profit 18
+  assert.equal(D.addCost({ amount: 0, category: "Аренда" }).error, "amount");
+  D.addCost({ amount: 5.5, category: "Аренда", note: "Декабрь", user: "adm" });
+  D.addCost({ amount: 2, category: "Реклама" });
+  const from = new Date(Date.now() - 86400000), to = new Date(Date.now() + 86400000);
+  const rep = D.periodReport(from, to);
+  assert.equal(rep.profit, 18);
+  assert.equal(rep.bizSpent, 7.5);
+  assert.equal(rep.netProfit, 10.5);
+  assert.deepEqual(rep.byCostCategory.map((c) => [c.name, c.amount]), [["Аренда", 5.5], ["Реклама", 2]]);
+});
+
+test("monthly costs are created once per month and a deleted one stays deleted", () => {
+  fresh();
+  const tpl = { id: "r1", category: "Аренда", amountAzn: 1000, day: 5, start: "2026-09", active: true };
+  db.settings.recurringCosts = [tpl];
+  const now = new Date(2026, 11, 10, 9, 0); // 10 Dec 2026
+  assert.equal(D.applyRecurringCosts(now), 4); // Sep, Oct, Nov, Dec (5th)
+  assert.equal(D.applyRecurringCosts(now), 0);
+  assert.deepEqual(db.costs.map((c) => c.period).sort(), ["2026-09", "2026-10", "2026-11", "2026-12"]);
+  assert.equal(D.applyRecurringCosts(new Date(2026, 11, 4)), 0);
+  D.deleteCost(db.costs.find((c) => c.period === "2026-10"));
+  assert.equal(D.applyRecurringCosts(now), 0);
+  assert.equal(db.costs.length, 3);
+  // not due yet
+  db.settings.recurringCosts.push({ id: "r2", category: "Зарплата", amountAzn: 500, day: 31, start: "2026-12", active: true });
+  assert.equal(D.applyRecurringCosts(now), 0);
+  assert.equal(D.applyRecurringCosts(new Date(2026, 11, 31, 13, 0)), 1);
+  // day 31 in a short month falls on its last day
+  db.settings.recurringCosts = [{ id: "r3", category: "Прочее", amountAzn: 1, day: 31, start: "2027-02", active: true }];
+  assert.equal(D.applyRecurringCosts(new Date(2027, 1, 28, 13, 0)), 1);
+});
+
+/* ---------------- assortment ---------------- */
+test("assortment: demand, days of cover and flags", () => {
+  fresh();
+  store.put("products", { id: "d", name: "Старый", price: 10, cost: 5, stock: 4, active: true });
+  store.put("products", { id: "m", name: "Дешёвый", price: 10, cost: 9.5, stock: 20, active: true });
+  D.openShift(0, "x");
+  D.createSale({ lines: [{ productId: "a", qty: 8 }, { productId: "m", qty: 1 }], tender: { cash: 500 } }); // a: 2 left
+  const from = new Date(Date.now() - 9 * 86400000), to = new Date(Date.now() + 3600000);
+  const r = D.assortment(from, to);
+  const row = (id) => r.rows.find((x) => x.product.id === id);
+  assert.equal(row("a").qty, 8);
+  assert.ok(row("a").flags.includes("soon")); // 8 in 9 days, 2 left -> about 2 days
+  assert.ok(row("d").flags.includes("dead"));
+  assert.ok(row("m").flags.includes("lowmargin"));
+  assert.equal(r.rows[0].product.id, "a"); // best profit first
+});

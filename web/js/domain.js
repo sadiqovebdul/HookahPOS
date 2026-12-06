@@ -1,6 +1,6 @@
 // Business rules. No DOM here, so everything in this file can be unit-tested in Node.
 // Money is computed in integer cents; stock only ever changes through these functions.
-import { db, get, put, del, nextNumber } from "./store.js";
+import { db, get, put, del, nextNumber, touchSettings } from "./store.js";
 import { uid, cents, fromCents, r2, int, nowIso, dayKey, sum } from "./util.js";
 
 export const METHODS = ["cash", "card", "transfer"];
@@ -15,6 +15,49 @@ export const WRITEOFF_REASONS = [
 
 /* ---------------- lookups ---------------- */
 export const activeProducts = () => db.products.filter((p) => p.active !== false);
+
+/* ---------------- bundles (наборы) ----------------
+ * A bundle is a product with `bundle: [{productId, qty}]`. It has no stock of its own: its
+ * `stock` is always recomputed from the components (refreshBundles), and selling it takes the
+ * components out of stock. A sale line of a bundle keeps `parts` (what was taken out), so voids
+ * and returns put exactly those goods back even if the bundle is edited later. */
+export const isBundle = (p) => !!p && Array.isArray(p.bundle) && p.bundle.length > 0;
+/** Real stock items: everything except bundles (used for stock value, reorder, dead stock…). */
+export const stockItems = () => activeProducts().filter((p) => !isBundle(p));
+export const bundleParts = (p) => (p.bundle || []).map((x) => ({ productId: x.productId, qty: Math.max(1, int(x.qty)) }));
+
+export function bundleStock(p) {
+  let n = Infinity;
+  for (const part of bundleParts(p)) {
+    const c = db.products.find((x) => x.id === part.productId);
+    if (!c || c.active === false || isBundle(c)) return 0;
+    n = Math.min(n, Math.floor((Number(c.stock) || 0) / part.qty));
+  }
+  return Number.isFinite(n) ? n : 0;
+}
+export function bundleCost(p) {
+  let c = 0;
+  for (const part of bundleParts(p)) {
+    const x = db.products.find((y) => y.id === part.productId);
+    c += Math.round(cents(x?.cost || 0) * part.qty);
+  }
+  return c / 100;
+}
+/** Recomputes stock and cost of every bundle. Call after anything that changes component stock. */
+export function refreshBundles() {
+  for (const p of db.products) {
+    if (!isBundle(p)) continue;
+    const stock = bundleStock(p);
+    const cost = bundleCost(p);
+    if (p.stock !== stock || p.cost !== cost) {
+      p.stock = stock;
+      p.cost = cost;
+      put("products", p);
+    }
+  }
+}
+/** A product can be a component only if it is a plain, active product (no bundles inside bundles). */
+export const bundleUsedBy = (productId) => db.products.filter((b) => isBundle(b) && b.bundle.some((x) => x.productId === productId));
 export const isVoided = (s) => !!s.voided;
 export const liveSales = () => db.sales.filter((s) => !s.voided);
 
@@ -162,10 +205,13 @@ export function createSale(input) {
     const p = get("products", it.productId);
     const qty = int(it.qty);
     if (!p || qty < 1) return { error: "bad_line" };
-    need.set(p.id, (need.get(p.id) || 0) + qty);
+    const parts = isBundle(p) ? bundleParts(p) : null;
+    if (parts) for (const part of parts) need.set(part.productId, (need.get(part.productId) || 0) + part.qty * qty);
+    else need.set(p.id, (need.get(p.id) || 0) + qty);
     const own = Number(it.priceAzn);
     const price = Number.isFinite(own) && it.priceAzn !== undefined && it.priceAzn !== null && own >= 0 ? Math.round(own * 100) / 100 : p.price; // per-line price set at the till
-    const line = { productId: p.id, name: p.name, barcode: p.barcode || "", qty, priceAzn: price, costAzn: p.cost || 0, category: p.category || "" };
+    const line = { productId: p.id, name: p.name, barcode: p.barcode || "", qty, priceAzn: price, costAzn: parts ? bundleCost(p) : p.cost || 0, category: p.category || "" };
+    if (parts) line.parts = parts.map((x) => ({ ...x, costAzn: get("products", x.productId)?.cost || 0 }));
     if (price !== p.price) line.listPriceAzn = p.price;
     lines.push(line);
   }
@@ -227,7 +273,18 @@ export function createSale(input) {
     put("products", p);
   }
   put("sales", sale);
+  refreshBundles();
   return { sale, oversold };
+}
+
+/** What a set of sale/return lines takes out of (or puts back into) stock: Map(productId -> qty). Bundles count as their parts. */
+export function stockEffect(lines) {
+  const m = new Map();
+  for (const l of lines || []) {
+    if (Array.isArray(l.parts) && l.parts.length) for (const part of l.parts) m.set(part.productId, (m.get(part.productId) || 0) + Number(part.qty) * Number(l.qty));
+    else m.set(l.productId, (m.get(l.productId) || 0) + Number(l.qty));
+  }
+  return m;
 }
 
 /** Void a receipt: returns the goods to stock, removes it from reports and debts. */
@@ -238,15 +295,16 @@ export function voidSale(sale, reason, user) {
     const sh = get("shifts", sale.shiftId);
     if (sh?.closedAt) return { error: "shift_closed" };
   }
-  for (const l of sale.lines) {
-    const p = get("products", l.productId);
+  for (const [id, q] of stockEffect(sale.lines)) {
+    const p = get("products", id);
     if (p) {
-      p.stock = (Number(p.stock) || 0) + Number(l.qty);
+      p.stock = (Number(p.stock) || 0) + q;
       put("products", p);
     }
   }
   sale.voided = { at: nowIso(), by: user || "", reason: reason || "" };
   put("sales", sale);
+  refreshBundles();
   return { sale };
 }
 
@@ -266,7 +324,9 @@ export function createReturn(sale, items, { method = "cash", reason = "", user =
     if (q <= 0) continue;
     const l = avail.get(it.productId);
     if (!l || q > l.can) return { error: "too_many" };
-    lines.push({ productId: l.productId, name: l.name, qty: q, priceAzn: l.priceAzn, costAzn: l.costAzn || 0 });
+    const rl = { productId: l.productId, name: l.name, qty: q, priceAzn: l.priceAzn, costAzn: l.costAzn || 0 };
+    if (l.parts) rl.parts = l.parts;
+    lines.push(rl);
   }
   if (!lines.length) return { error: "empty" };
   const before = lines.reduce((a, l) => a + Math.round(cents(l.priceAzn) * l.qty), 0);
@@ -282,20 +342,20 @@ export function createReturn(sale, items, { method = "cash", reason = "", user =
     refundAzn: refund / 100, debtReductionAzn: debtRed / 100, cashRefundAzn: (refund - debtRed) / 100,
     refundMethod: METHODS.includes(method) ? method : "cash", reason, shiftId: shift?.id || null, user,
   };
-  for (const l of lines) {
-    const p = get("products", l.productId);
+  for (const [id, q] of stockEffect(lines)) {
+    const p = get("products", id);
     if (p) {
-      p.stock = (Number(p.stock) || 0) + l.qty;
+      p.stock = (Number(p.stock) || 0) + q;
       put("products", p);
     }
   }
   put("returns", ret);
+  refreshBundles();
   return { ret };
 }
 
 export function deleteReturn(ret) {
-  const need = new Map();
-  for (const l of ret.lines || []) need.set(l.productId, (need.get(l.productId) || 0) + Number(l.qty || 0));
+  const need = stockEffect(ret.lines);
   for (const [id, q] of need) {
     const p = get("products", id);
     if (p && (Number(p.stock) || 0) < q) return { error: "stock_used" };
@@ -308,6 +368,7 @@ export function deleteReturn(ret) {
     }
   }
   del("returns", ret.id);
+  refreshBundles();
   return { ok: true };
 }
 
@@ -329,7 +390,7 @@ export function receiveGoods({ supplierId = "", invoice = "", date = nowIso(), n
     const p = get("products", l.productId);
     const qty = int(l.qty);
     const cost = Number(l.cost);
-    if (!p || qty < 1 || !(cost >= 0)) return { error: "bad_line", product: p };
+    if (!p || qty < 1 || !(cost >= 0) || isBundle(p)) return { error: "bad_line", product: p };
     clean.push({ p, qty, cost, price: l.price === undefined || l.price === "" || l.price === null ? null : Number(l.price) });
   }
   if (!clean.length) return { error: "empty" };
@@ -353,6 +414,7 @@ export function receiveGoods({ supplierId = "", invoice = "", date = nowIso(), n
     put("purchases", rec);
     recs.push(rec);
   }
+  refreshBundles();
   return { docId, lines: recs };
 }
 
@@ -391,6 +453,7 @@ export function cancelReceipt(docId) {
     }
     del("purchases", l.id);
   }
+  refreshBundles();
   return { ok: true };
 }
 
@@ -398,6 +461,7 @@ export function cancelReceipt(docId) {
 export function adjustStock(product, delta, { reason = "other", note = "", kind = "writeoff", user = "" } = {}) {
   delta = int(delta);
   if (!delta) return { error: "zero" };
+  if (isBundle(product)) return { error: "bundle" };
   const before = Number(product.stock) || 0;
   if (before + delta < 0) return { error: "negative" };
   product.stock = before + delta;
@@ -405,6 +469,7 @@ export function adjustStock(product, delta, { reason = "other", note = "", kind 
   const shift = currentShift();
   const rec = { id: uid(), date: nowIso(), productId: product.id, productName: product.name, delta, before, after: product.stock, reason, note, kind, costAzn: product.cost || 0, user, shiftId: shift?.id || null };
   put("adjustments", rec);
+  refreshBundles();
   return { adj: rec };
 }
 
@@ -415,7 +480,7 @@ export function applyInventory(counts, user = "") {
   let surplus = 0;
   for (const [id, counted] of counts) {
     const p = get("products", id);
-    if (!p) continue;
+    if (!p || isBundle(p)) continue;
     const delta = int(counted) - (Number(p.stock) || 0);
     if (!delta) continue;
     const r = adjustStock(p, delta, { reason: "inventory", kind: "inventory", user, note: "" });
@@ -433,9 +498,17 @@ export function movements(productId) {
   const rows = [];
   for (const s of db.sales) {
     if (s.voided) continue;
-    for (const l of s.lines) if (l.productId === productId) rows.push({ date: s.date, type: "sale", qty: -l.qty, ref: "№" + s.number, id: s.id });
+    for (const l of s.lines) {
+      const q = stockEffect([l]).get(productId);
+      if (q && (l.productId === productId || l.parts)) rows.push({ date: s.date, type: "sale", qty: -q, ref: "№" + s.number + (l.productId === productId ? "" : " · " + l.name), id: s.id });
+    }
   }
-  for (const r of db.returns) for (const l of r.lines || []) if (l.productId === productId) rows.push({ date: r.date, type: "return", qty: l.qty, ref: "№" + r.saleNumber, id: r.id });
+  for (const r of db.returns) {
+    for (const l of r.lines || []) {
+      const q = stockEffect([l]).get(productId);
+      if (q) rows.push({ date: r.date, type: "return", qty: q, ref: "№" + r.saleNumber, id: r.id });
+    }
+  }
   for (const p of db.purchases) if (p.productId === productId) rows.push({ date: p.date, type: "purchase", qty: p.qty, ref: p.invoice || p.supplierName || "", id: p.id });
   for (const a of db.adjustments) if (a.productId === productId) rows.push({ date: a.date, type: a.kind === "inventory" ? "inventory" : "writeoff", qty: a.delta, ref: a.reason, note: a.note, id: a.id });
   rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -444,7 +517,7 @@ export function movements(productId) {
 
 /* ---------------- products ---------------- */
 export function productHasHistory(id) {
-  return db.sales.some((s) => s.lines.some((l) => l.productId === id)) || db.purchases.some((p) => p.productId === id) || db.adjustments.some((a) => a.productId === id) || db.returns.some((r) => (r.lines || []).some((l) => l.productId === id));
+  return bundleUsedBy(id).length > 0 || db.sales.some((s) => s.lines.some((l) => l.productId === id || (l.parts || []).some((x) => x.productId === id))) || db.purchases.some((p) => p.productId === id) || db.adjustments.some((a) => a.productId === id) || db.returns.some((r) => (r.lines || []).some((l) => l.productId === id));
 }
 
 /** Internal barcode: 13 digits, prefix 200 (reserved for in-store use) + serial + EAN-13 check digit. */
@@ -464,7 +537,7 @@ export function nextInternalBarcode() {
 
 export function lowStock() {
   const dflt = Number(db.settings.lowStockThreshold) || 0;
-  return activeProducts().filter((p) => {
+  return stockItems().filter((p) => {
     const min = Number.isFinite(Number(p.minStock)) && p.minStock !== "" && p.minStock != null ? Number(p.minStock) : dflt;
     return (Number(p.stock) || 0) <= min;
   });
@@ -482,6 +555,7 @@ export function periodReport(from, to) {
   const returns = db.returns.filter((r) => inRange(r.date));
   const expenses = db.expenses.filter((e) => inRange(e.date));
   const adjustments = db.adjustments.filter((a) => inRange(a.date));
+  const costs = db.costs.filter((c) => inRange(c.date));
   const byDay = new Map();
   const byHour = new Array(24).fill(0);
   const byMethod = { cash: 0, card: 0, transfer: 0, debt: 0 };
@@ -566,8 +640,19 @@ export function periodReport(from, to) {
   for (const a of adjustments) if (a.kind !== "inventory" && a.delta < 0) writeoffCost += Math.round(cents(a.costAzn) * -a.delta);
   const net = total - refunds;
   const profit = net - (cogs - refundCogs);
+  let bizSpent = 0;
+  const byCost = new Map();
+  for (const c of costs) {
+    const a = cents(c.amountAzn);
+    bizSpent += a;
+    const k = c.category || "Прочее";
+    byCost.set(k, (byCost.get(k) || 0) + a);
+  }
   return {
-    sales, returns, expenses, adjustments,
+    sales, returns, expenses, adjustments, costs,
+    bizSpent: bizSpent / 100,
+    byCostCategory: Array.from(byCost, ([name, v]) => ({ name, amount: v / 100 })).sort((a, b) => b.amount - a.amount),
+    netProfit: (profit - spent - writeoffCost - bizSpent) / 100,
     count: sales.length, units,
     gross: gross / 100, discount: discount / 100, total: total / 100, refunds: refunds / 100, net: net / 100,
     cogs: (cogs - refundCogs) / 100, profit: profit / 100, margin: net > 0 ? profit / net : 0,
@@ -585,7 +670,7 @@ export function periodReport(from, to) {
 
 export function stockValue() {
   let cost = 0, retail = 0, units = 0;
-  for (const p of activeProducts()) {
+  for (const p of stockItems()) {
     const q = Number(p.stock) || 0;
     cost += q * cents(p.cost);
     retail += q * cents(p.price);
@@ -601,7 +686,7 @@ export function deadStock(days) {
   for (const s of db.sales) {
     if (s.voided) continue;
     const t = new Date(s.date).getTime();
-    for (const l of s.lines) if ((last.get(l.productId) || 0) < t) last.set(l.productId, t);
+    for (const l of s.lines) for (const id of stockEffect([l]).keys()) if ((last.get(id) || 0) < t) last.set(id, t);
   }
   // A product that was received (or corrected upwards) recently has not had a chance to sell yet.
   for (const r of db.purchases) {
@@ -612,9 +697,9 @@ export function deadStock(days) {
   for (const s of db.sales) {
     if (s.voided) continue;
     const t = new Date(s.date).getTime();
-    for (const l of s.lines) if ((lastSale.get(l.productId) || 0) < t) lastSale.set(l.productId, t);
+    for (const l of s.lines) for (const id of stockEffect([l]).keys()) if ((lastSale.get(id) || 0) < t) lastSale.set(id, t);
   }
-  return activeProducts()
+  return stockItems()
     .filter((p) => (Number(p.stock) || 0) > 0 && (last.get(p.id) || 0) < limit)
     .map((p) => ({ product: p, lastSale: lastSale.get(p.id) || 0, frozen: (Number(p.stock) || 0) * (p.cost || 0) }))
     .sort((a, b) => b.frozen - a.frozen);
@@ -630,4 +715,91 @@ export function reorderList() {
     rows.push({ product: p, qty, supplierId: p.supplierId || "" });
   }
   return rows;
+}
+
+
+/* ---------------- shop costs (rent, salaries, …) ----------------
+ * Separate from cash-drawer expenses (those are tied to a shift and already counted in the reports).
+ * Costs entered here are what the owner pays from the bank/pocket: they reduce the net profit. */
+export const COST_CATEGORIES = ["Аренда", "Зарплата", "Коммунальные услуги", "Реклама", "Налоги", "Доставка и транспорт", "Прочее"];
+
+export function addCost({ date, amount, category, note = "", user = "", recurId = "", period = "" }) {
+  const a = r2(amount);
+  if (!(a > 0)) return { error: "amount" };
+  const d = date ? new Date(date) : new Date();
+  if (Number.isNaN(d.getTime())) return { error: "date" };
+  const rec = { id: uid(), date: d.toISOString(), amountAzn: a, category: String(category || "Прочее").trim() || "Прочее", note: String(note || "").trim(), user };
+  if (recurId) Object.assign(rec, { recurId, period });
+  put("costs", rec);
+  return { cost: rec };
+}
+
+export function deleteCost(cost) {
+  // A deleted monthly charge must not come back at the next start.
+  if (cost.recurId) {
+    const tpl = (db.settings.recurringCosts || []).find((x) => x.id === cost.recurId);
+    if (tpl) {
+      tpl.skip = Array.from(new Set([...(tpl.skip || []), cost.period]));
+      touchSettings();
+    }
+  }
+  del("costs", cost.id);
+  return { ok: true };
+}
+
+const monthKey = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+
+/** Creates the monthly charges that are due and not yet created. Safe to call any number of times. Returns how many were added. */
+export function applyRecurringCosts(now = new Date()) {
+  let added = 0;
+  for (const tpl of db.settings.recurringCosts || []) {
+    if (tpl.active === false || !(Number(tpl.amountAzn) > 0)) continue;
+    const m = /^(\d{4})-(\d{2})$/.exec(tpl.start || "");
+    if (!m) continue;
+    let y = Number(m[1]);
+    let mo = Number(m[2]) - 1;
+    for (let guard = 0; guard < 120; guard++, mo++) {
+      if (mo > 11) { mo = 0; y++; }
+      const lastDay = new Date(y, mo + 1, 0).getDate();
+      const due = new Date(y, mo, Math.min(Math.max(1, int(tpl.day, 1)), lastDay), 12, 0, 0);
+      if (due > now) break;
+      const period = monthKey(due);
+      if ((tpl.skip || []).includes(period) || db.costs.some((c) => c.recurId === tpl.id && c.period === period)) continue;
+      addCost({ date: due.toISOString(), amount: tpl.amountAzn, category: tpl.category, note: tpl.note || "", user: "", recurId: tpl.id, period });
+      added++;
+    }
+  }
+  return added;
+}
+
+/* ---------------- assortment analysis ---------------- */
+/** One row per active product for [from, to): sales, profit, days of stock left, flags. */
+export function assortment(from, to) {
+  const rep = periodReport(from, to);
+  const end = Math.min(to.getTime(), Date.now());
+  const span = Math.max(1, Math.round((end - from.getTime()) / 86400000));
+  const own = new Map(rep.byProduct.map((p) => [p.id, p]));
+  const demand = new Map(); // units that left the shelf, including the ones inside bundles
+  for (const sale of rep.sales) for (const [id, q] of stockEffect(sale.lines)) demand.set(id, (demand.get(id) || 0) + q);
+  for (const r of rep.returns) for (const [id, q] of stockEffect(r.lines)) demand.set(id, (demand.get(id) || 0) - q);
+  const rows = [];
+  for (const p of activeProducts()) {
+    const o = own.get(p.id);
+    const bundle = isBundle(p);
+    const qty = Math.max(0, bundle ? o?.qty || 0 : demand.get(p.id) || 0);
+    const stock = Number(p.stock) || 0;
+    const perDay = qty / span;
+    const cover = perDay > 0 ? stock / perDay : null;
+    const marginPct = p.price > 0 ? ((p.price - (p.cost || 0)) / p.price) * 100 : 0;
+    const flags = [];
+    if (qty > 0 && stock <= 0) flags.push("out");
+    else if (qty > 0 && cover !== null && cover <= 7) flags.push("soon");
+    if (qty === 0 && stock > 0 && !bundle) flags.push("dead");
+    if (cover !== null && cover > 90 && stock > 0 && !bundle) flags.push("over");
+    if (p.price > 0 && (p.cost || 0) > 0 && marginPct < 15) flags.push("lowmargin");
+    rows.push({ product: p, qty, revenue: o?.revenue || 0, profit: o?.profit || 0, marginPct, stock, perDay, cover, frozen: bundle ? 0 : stock * (p.cost || 0), flags, bundle });
+  }
+  rows.sort((a, b) => b.profit - a.profit || b.qty - a.qty);
+  const count = (f) => rows.filter((r) => r.flags.includes(f)).length;
+  return { rows, span, counts: { out: count("out"), soon: count("soon"), dead: count("dead"), over: count("over"), lowmargin: count("lowmargin") } };
 }

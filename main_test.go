@@ -690,3 +690,66 @@ func TestUpdateCheckOnline(t *testing.T) {
 		t.Fatalf("offline must report an error: %s", rec.Body.String())
 	}
 }
+
+func TestTelegram(t *testing.T) {
+	type call struct{ path, chat, text string }
+	var calls []call
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		calls = append(calls, call{r.URL.Path, r.Form.Get("chat_id"), r.Form.Get("text")})
+		switch {
+		case strings.Contains(r.URL.Path, "bot111111:BAD"):
+			_, _ = w.Write([]byte(`{"ok":false,"description":"Unauthorized"}`))
+		case strings.HasSuffix(r.URL.Path, "/getUpdates"):
+			_, _ = w.Write([]byte(`{"ok":true,"result":[{"message":{"chat":{"id":555,"type":"private","first_name":"Али"}}},{"message":{"chat":{"id":555,"type":"private","first_name":"Али"}}},{"message":{"chat":{"id":-100123,"type":"group","title":"Касса"}}}]}`))
+		default:
+			_, _ = w.Write([]byte(`{"ok":true,"result":{}}`))
+		}
+	}))
+	defer stub.Close()
+	old := telegramBase
+	telegramBase = stub.URL
+	defer func() { telegramBase = old }()
+	_, h := newTestApp(t)
+	js := map[string]string{"Content-Type": "application/json"}
+	const tok = "123456789:AAEabcdefghijklmnopqrstuvwxyz_12345"
+
+	if rec := do(h, "POST", "/api/telegram/send", `{"text":"hi"}`, js); !strings.Contains(rec.Body.String(), "не настроен") {
+		t.Fatalf("unconfigured: %s", rec.Body)
+	}
+	if rec := do(h, "POST", "/api/telegram", `{"token":"nonsense","chat":"1"}`, js); rec.Code != 400 {
+		t.Fatalf("bad token accepted: %d", rec.Code)
+	}
+	if rec := do(h, "POST", "/api/telegram", `{"token":"`+tok+`","chat":"abc"}`, js); rec.Code != 400 {
+		t.Fatalf("bad chat accepted: %d", rec.Code)
+	}
+	rec := do(h, "POST", "/api/telegram", `{"token":"`+tok+`","chat":"-100123"}`, js)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"configured":true`) || strings.Contains(rec.Body.String(), tok) {
+		t.Fatalf("save: %d %s", rec.Code, rec.Body)
+	}
+	if rec = do(h, "GET", "/api/telegram", "", nil); strings.Contains(rec.Body.String(), tok) || !strings.Contains(rec.Body.String(), `"tokenSet":true`) {
+		t.Fatalf("the token must never be returned: %s", rec.Body)
+	}
+	long := strings.Repeat("я", 5000)
+	if rec = do(h, "POST", "/api/telegram/send", `{"text":"`+long+`"}`, js); !strings.Contains(rec.Body.String(), `"ok":true`) {
+		t.Fatalf("send: %d %s", rec.Code, rec.Body)
+	}
+	last := calls[len(calls)-1]
+	if !strings.Contains(last.path, "/bot"+tok+"/sendMessage") || last.chat != "-100123" || len([]rune(last.text)) != 4000 {
+		t.Fatalf("telegram call: %+v (%d runes)", last, len([]rune(last.text)))
+	}
+	if rec = do(h, "POST", "/api/telegram/send", `{"test":true}`, js); !strings.Contains(rec.Body.String(), `"ok":true`) {
+		t.Fatalf("test message: %s", rec.Body)
+	}
+	if rec = do(h, "POST", "/api/telegram/detect", `{}`, js); !strings.Contains(rec.Body.String(), `"id":555`) || !strings.Contains(rec.Body.String(), "Касса") || strings.Count(rec.Body.String(), `"id":555`) != 1 {
+		t.Fatalf("detect: %s", rec.Body)
+	}
+	// Telegram refuses: the reason is shown
+	if rec = do(h, "POST", "/api/telegram/detect", `{"token":"111111:BADaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`, js); !strings.Contains(rec.Body.String(), "Unauthorized") {
+		t.Fatalf("telegram error: %s", rec.Body)
+	}
+	// the token survives in config.json only
+	if rec = do(h, "POST", "/api/telegram", `{"clear":true}`, js); !strings.Contains(rec.Body.String(), `"configured":false`) {
+		t.Fatalf("clear: %s", rec.Body)
+	}
+}

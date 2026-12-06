@@ -6,6 +6,7 @@ import { register, rerender } from "../router.js";
 import { currentShift, openShift, closeShift, shiftStats, addCashMove } from "../domain.js";
 import { audit, userName, requireManager, isCashier, mine } from "../auth.js";
 import { printZReport } from "../print.js";
+import { autoShiftReport, shiftReportText, shareReport } from "../reporttext.js";
 
 export async function openShiftDialog() {
   if (currentShift()) return toast(t("Смена уже открыта")), true;
@@ -61,6 +62,7 @@ export async function closeShiftDialog() {
   });
   if (r === true) {
     toast(t("Смена закрыта"));
+    autoShiftReport(sh); // Telegram, if set up
     // a fresh copy (also into the extra folder) at the end of every shift, after the closing is on disk
     import("../store.js").then((m) => m.save()).then(() => fetch("/api/backups", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).catch(() => {});
     if (!isCashier() && (await confirmBox(t("Распечатать Z-отчёт?"), { ok: t("Печать"), cancel: t("Позже") }))) printZReport(sh);
@@ -123,7 +125,7 @@ function render() {
   } else {
     cur = `<div class="panel pad" style="text-align:center;padding:36px"><h3 style="margin-top:0">${esc(t("Смена не открыта"))}</h3><p class="muted">${esc(t("Откройте смену, укажите размен — и можно продавать."))}</p><button class="primary big" data-act="open">${esc(t("Открыть смену"))}</button></div>`;
   }
-  return `${head(t("Смена и касса"), t("Открытие, закрытие, расходы, Z-отчёт"))}${cur}${isCashier() ? "" : `<h2 class="section-title">${esc(t("Прошлые смены"))}</h2><div class="panel tablewrap"><table><thead><tr><th>№</th><th>${esc(t("Открыта"))}</th><th>${esc(t("Закрыта"))}</th><th>${esc(t("Кассир"))}</th><th class="num">${esc(t("Выручка"))}</th><th class="num">${esc(t("Расхождение"))}</th><th></th></tr></thead><tbody>${closed.length ? closed.map((s) => `<tr><td><b>${esc(s.number)}</b></td><td>${esc(fmtDateTime(s.openedAt))}</td><td>${esc(fmtDateTime(s.closedAt))}</td><td>${esc(s.closedBy || s.openedBy || "")}</td><td class="num">${money(s.summary?.net ?? 0)}</td><td class="num">${s.diff ? `<span class="pill ${s.diff < 0 ? "red" : "amber"}">${s.diff > 0 ? "+" : ""}${fmtNum(s.diff)}</span>` : `<span class="pill green">0</span>`}</td><td><button class="small" data-z="${s.id}">🖨 Z</button></td></tr>`).join("") : `<tr><td colspan="7" class="empty">${esc(t("Закрытых смен пока нет"))}</td></tr>`}</tbody></table></div>`}`;
+  return `${head(t("Смена и касса"), t("Открытие, закрытие, расходы, Z-отчёт"))}${cur}${isCashier() ? "" : `<h2 class="section-title">${esc(t("Прошлые смены"))}</h2><div class="panel tablewrap"><table><thead><tr><th>№</th><th>${esc(t("Открыта"))}</th><th>${esc(t("Закрыта"))}</th><th>${esc(t("Кассир"))}</th><th class="num">${esc(t("Выручка"))}</th><th class="num">${esc(t("Расхождение"))}</th><th></th></tr></thead><tbody>${closed.length ? closed.map((s) => `<tr><td><b>${esc(s.number)}</b></td><td>${esc(fmtDateTime(s.openedAt))}</td><td>${esc(fmtDateTime(s.closedAt))}</td><td>${esc(s.closedBy || s.openedBy || "")}</td><td class="num">${money(s.summary?.net ?? 0)}</td><td class="num">${s.diff ? `<span class="pill ${s.diff < 0 ? "red" : "amber"}">${s.diff > 0 ? "+" : ""}${fmtNum(s.diff)}</span>` : `<span class="pill green">0</span>`}</td><td><button class="small" data-z="${s.id}">🖨 Z</button><button class="small" data-share="tg:${s.id}" title="${esc(t("Отправить отчёт в Telegram"))}">✈</button><button class="small" data-share="wa:${s.id}" title="${esc(t("Отправить в WhatsApp"))}">WA</button></td></tr>`).join("") : `<tr><td colspan="7" class="empty">${esc(t("Закрытых смен пока нет"))}</td></tr>`}</tbody></table></div>`}`;
 }
 
 function mount(root) {
@@ -137,6 +139,11 @@ function mount(root) {
       await cashMoveDialog(a);
     }
     rerender();
+  });
+  on(root, "click", "[data-share]", (el) => {
+    const [via, id] = el.dataset.share.split(":");
+    const s = get("shifts", id);
+    if (s) shareReport(shiftReportText(s), via);
   });
   on(root, "click", "[data-z]", (el) => {
     const s = get("shifts", el.dataset.z);

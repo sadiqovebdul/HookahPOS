@@ -1,5 +1,449 @@
 // Русский текст — ключ. [азербайджанский, английский]. Нет записи — показывается русский.
 export const DICT = {
+ "Новый расход": [
+  "Yeni xərc",
+  "New cost"
+ ],
+ "Сюда вносят то, что платится не из кассы: аренда, зарплата, коммунальные услуги, реклама. Расходы из кассы (смена → «Расход») учитываются отдельно и уже входят в отчёты.": [
+  "Bura kassadan ödənilməyənlər daxil edilir: icarə, maaş, kommunal xidmətlər, reklam. Kassadan xərclər (növbə → «Xərc») ayrıca nəzərə alınır və hesabatlara artıq daxildir.",
+  "Enter here what is not paid from the till: rent, salaries, utilities, advertising. Till expenses (shift → “Expense”) are counted separately and already included in the reports."
+ ],
+ "Укажите категорию": [
+  "Kateqoriyanı göstərin",
+  "Enter a category"
+ ],
+ "Неверные данные": [
+  "Yanlış məlumat",
+  "Invalid data"
+ ],
+ "Расход записан": [
+  "Xərc yazıldı",
+  "Cost recorded"
+ ],
+ "Постоянный расход": [
+  "Daimi xərc",
+  "Recurring cost"
+ ],
+ "Новый постоянный расход": [
+  "Yeni daimi xərc",
+  "New recurring cost"
+ ],
+ "Такой расход записывается сам каждый месяц в выбранное число (например, аренда). Если число уже прошло, расход за этот месяц запишется сразу.": [
+  "Belə xərc hər ay seçilmiş gündə özü yazılır (məsələn, icarə). Gün artıq keçibsə, bu ayın xərci dərhal yazılacaq.",
+  "Such a cost is recorded automatically every month on the chosen day (e.g. rent). If the day has already passed, this month’s cost is recorded immediately."
+ ],
+ "Сумма в месяц": [
+  "Aylıq məbləğ",
+  "Amount per month"
+ ],
+ "Число месяца (1–31)": [
+  "Ayın günü (1–31)",
+  "Day of month (1–31)"
+ ],
+ "Начиная с месяца": [
+  "Bu aydan başlayaraq",
+  "Starting from month"
+ ],
+ "Число месяца: от 1 до 31": [
+  "Ayın günü: 1-dən 31-ə qədər",
+  "Day of month: from 1 to 31"
+ ],
+ "Укажите месяц": [
+  "Ayı göstərin",
+  "Enter a month"
+ ],
+ "мес": [
+  "ay",
+  "mo"
+ ],
+ "Сохранено. Записано расходов: {n}": [
+  "Saxlanıldı. Yazılan xərclər: {n}",
+  "Saved. Costs recorded: {n}"
+ ],
+ "Расходы": [
+  "Xərclər",
+  "Costs"
+ ],
+ "Аренда, зарплата, коммуналка — и чистая прибыль после них": [
+  "İcarə, maaş, kommunal — və onlardan sonra xalis mənfəət",
+  "Rent, salaries, utilities — and the net profit after them"
+ ],
+ "Расходы магазина": [
+  "Mağaza xərcləri",
+  "Shop costs"
+ ],
+ "записей": [
+  "qeyd",
+  "records"
+ ],
+ "продажи − себестоимость": [
+  "satış − maya dəyəri",
+  "sales − cost of goods"
+ ],
+ "Расходы из кассы и списания": [
+  "Kassadan xərclər və silinmələr",
+  "Till expenses and write-offs"
+ ],
+ "уже учтены в отчётах": [
+  "hesabatlarda artıq nəzərə alınıb",
+  "already counted in the reports"
+ ],
+ "Чистая прибыль": [
+  "Xalis mənfəət",
+  "Net profit"
+ ],
+ "прибыль − все расходы и списания": [
+  "mənfəət − bütün xərclər və silinmələr",
+  "profit − all costs and write-offs"
+ ],
+ "Записи": [
+  "Qeydlər",
+  "Records"
+ ],
+ "За этот период расходов нет": [
+  "Bu dövrdə xərc yoxdur",
+  "No costs in this period"
+ ],
+ "Нет данных": [
+  "Məlumat yoxdur",
+  "No data"
+ ],
+ "Постоянные расходы (каждый месяц)": [
+  "Daimi xərclər (hər ay)",
+  "Recurring costs (every month)"
+ ],
+ "каждого {d}-го числа, с {m}": [
+  "hər ayın {d}-i, {m} ayından",
+  "on day {d} of each month, from {m}"
+ ],
+ "выключен": [
+  "söndürülüb",
+  "off"
+ ],
+ "Включить": [
+  "Aktiv et",
+  "Turn on"
+ ],
+ "Выключить": [
+  "Söndür",
+  "Turn off"
+ ],
+ "Нет. Добавьте, например, аренду — она будет записываться сама.": [
+  "Yoxdur. Məsələn, icarəni əlavə edin — o özü yazılacaq.",
+  "None. Add rent, for example — it will be recorded automatically."
+ ],
+ "Удалить постоянный расход «{n}»? Уже записанные расходы останутся.": [
+  "«{n}» daimi xərci silinsin? Artıq yazılmış xərclər qalacaq.",
+  "Delete the recurring cost “{n}”? Costs already recorded will stay."
+ ],
+ "Удалить расход «{c}» на {a}?": [
+  "«{c}» xərci ({a}) silinsin?",
+  "Delete the cost “{c}” of {a}?"
+ ],
+ "Обзор": [
+  "İcmal",
+  "Overview"
+ ],
+ "Анализ ассортимента": [
+  "Çeşidin təhlili",
+  "Assortment analysis"
+ ],
+ "Нет в наличии, а продаётся": [
+  "Anbarda yoxdur, amma satılır",
+  "Out of stock but selling"
+ ],
+ "Скоро закончится (≤ 7 дней)": [
+  "Tezliklə bitəcək (≤ 7 gün)",
+  "Running out soon (≤ 7 days)"
+ ],
+ "Не продаётся": [
+  "Satılmır",
+  "Not selling"
+ ],
+ "Слишком много (> 90 дней)": [
+  "Çox artıqdır (> 90 gün)",
+  "Too much (> 90 days)"
+ ],
+ "Низкая маржа (< 15%)": [
+  "Aşağı marja (< 15%)",
+  "Low margin (< 15%)"
+ ],
+ "Хиты по прибыли": [
+  "Mənfəət üzrə liderlər",
+  "Top by profit"
+ ],
+ "Все активные товары: от самых прибыльных к менее прибыльным.": [
+  "Bütün aktiv mallar: ən gəlirlidən az gəlirliyə doğru.",
+  "All active products: from the most to the least profitable."
+ ],
+ "10 товаров, которые принесли больше всего прибыли. Их нельзя допускать к нулю.": [
+  "Ən çox mənfəət gətirən 10 mal. Onların sıfıra düşməsinə yol verməyin.",
+  "The 10 products that brought the most profit. Never let them run out."
+ ],
+ "Эти товары продавались, но закончились — теряете продажи. Закажите.": [
+  "Bu mallar satılırdı, amma bitib — satış itirirsiniz. Sifariş verin.",
+  "These products were selling but ran out — you are losing sales. Order them."
+ ],
+ "Остатка хватит меньше чем на неделю при нынешних продажах — пора заказывать.": [
+  "Hazırkı satışla qalıq bir həftədən az çatacaq — sifariş vaxtıdır.",
+  "At the current sales the stock lasts less than a week — time to order."
+ ],
+ "Лежат без продаж за период: деньги заморожены. Рассмотрите скидку, набор или возврат поставщику.": [
+  "Dövr ərzində satışsız qalıb: pul dondurulub. Endirim, dəst və ya təchizatçıya qaytarmağı düşünün.",
+  "No sales in the period: money is frozen. Consider a discount, a bundle or returning to the supplier."
+ ],
+ "Запас больше чем на 90 дней продаж: не закупайте больше.": [
+  "Ehtiyat 90 gündən çox satışa çatır: artıq almayın.",
+  "Stock covers more than 90 days of sales: do not buy more."
+ ],
+ "Наценка мала: проверьте цену или закупку.": [
+  "Əlavə haqq azdır: qiyməti və ya alış qiymətini yoxlayın.",
+  "The markup is small: check the price or the purchase cost."
+ ],
+ "дней в расчёте": [
+  "hesablamada gün",
+  "days in the calculation"
+ ],
+ "Всего товара на складе по закупке": [
+  "Anbardakı mal cəmi (alış qiyməti ilə)",
+  "Total stock at purchase cost"
+ ],
+ "Продано": [
+  "Satılıb",
+  "Sold"
+ ],
+ "Хватит на, дн.": [
+  "Neçə günə çatır",
+  "Lasts, days"
+ ],
+ "Заметки": [
+  "Qeydlər",
+  "Notes"
+ ],
+ "Нет товаров в этой группе": [
+  "Bu qrupda mal yoxdur",
+  "No products in this group"
+ ],
+ "«Хватит на» — сколько дней хватит остатка при средних продажах за выбранный период. Товары из наборов учитываются по тому, что реально ушло со склада. Прибыль набора записана на сам набор.": [
+  "«Neçə günə çatır» — seçilmiş dövrün orta satışı ilə qalığın neçə günə çatacağı. Dəstlərdəki mallar anbardan real çıxana görə hesablanır. Dəstin mənfəəti dəstin özünə yazılır.",
+  "“Lasts” — how many days the stock lasts at the average sales of the chosen period. Products inside bundles are counted by what really left the warehouse. The bundle’s profit is recorded on the bundle itself."
+ ],
+ "Отправить сводку в Telegram": [
+  "Xülasəni Telegram-a göndər",
+  "Send the summary to Telegram"
+ ],
+ "Отправить в WhatsApp": [
+  "WhatsApp-a göndər",
+  "Send to WhatsApp"
+ ],
+ "аренда, зарплата и т.п. (страница «Расходы»)": [
+  "icarə, maaş və s. («Xərclər» səhifəsi)",
+  "rent, salaries etc. (“Costs” page)"
+ ],
+ "Маржа, %": [
+  "Marja, %",
+  "Margin, %"
+ ],
+ "Это набор (комплект из нескольких товаров)": [
+  "Bu dəstdir (bir neçə maldan ibarət)",
+  "This is a bundle (made of several products)"
+ ],
+ "Товар с остатком или входящий в другой набор нельзя превратить в набор": [
+  "Qalığı olan və ya başqa dəstə daxil olan malı dəstə çevirmək olmaz",
+  "A product with stock, or one that is part of another bundle, cannot be turned into a bundle"
+ ],
+ "Состав набора": [
+  "Dəstin tərkibi",
+  "Bundle contents"
+ ],
+ "Остаток и себестоимость набора считаются автоматически из входящих товаров. При продаже набора они списываются со склада.": [
+  "Dəstin qalığı və maya dəyəri daxil olan mallardan avtomatik hesablanır. Dəst satılanda onlar anbardan silinir.",
+  "The bundle’s stock and cost are calculated automatically from its products. When a bundle is sold they are taken out of stock."
+ ],
+ "Найти товар для набора…": [
+  "Dəst üçün mal tapın…",
+  "Find a product for the bundle…"
+ ],
+ "На складе": [
+  "Anbarda",
+  "In stock"
+ ],
+ "Штук в наборе": [
+  "Dəstdə ədəd",
+  "Pieces in bundle"
+ ],
+ "Себестоимость набора": [
+  "Dəstin maya dəyəri",
+  "Bundle cost"
+ ],
+ "Добавьте товары, из которых состоит набор.": [
+  "Dəstin tərkibindəki malları əlavə edin.",
+  "Add the products the bundle consists of."
+ ],
+ "Добавьте в набор хотя бы один товар": [
+  "Dəstə ən azı bir mal əlavə edin",
+  "Add at least one product to the bundle"
+ ],
+ "Набор": [
+  "Dəst",
+  "Bundle"
+ ],
+ "набор": [
+  "dəst",
+  "bundle"
+ ],
+ "Набор не принимают на склад — принимайте товары, из которых он состоит": [
+  "Dəst anbara qəbul edilmir — onun tərkibindəki malları qəbul edin",
+  "A bundle is not received into stock — receive the products it consists of"
+ ],
+ "Набор не считают при инвентаризации — считайте его товары": [
+  "Dəst inventarizasiyada sayılmır — onun mallarını sayın",
+  "A bundle is not counted in a stocktake — count its products"
+ ],
+ "Заканчивается": [
+  "Bitir",
+  "Running low"
+ ],
+ "мин.": [
+  "min.",
+  "min."
+ ],
+ "и ещё": [
+  "və daha",
+  "and"
+ ],
+ "Изъятия": [
+  "Çıxarmalar",
+  "Withdrawals"
+ ],
+ "Сходится": [
+  "Düz gəlir",
+  "Balanced"
+ ],
+ "Излишек": [
+  "Artıq",
+  "Surplus"
+ ],
+ "Недостача": [
+  "Çatışmazlıq",
+  "Shortage"
+ ],
+ "Склад по закупке": [
+  "Anbar (alış qiyməti ilə)",
+  "Stock at cost"
+ ],
+ "Нет связи с программой": [
+  "Proqramla əlaqə yoxdur",
+  "No connection to the program"
+ ],
+ "Отчёт отправлен в Telegram": [
+  "Hesabat Telegram-a göndərildi",
+  "Report sent to Telegram"
+ ],
+ "Отчёт в Telegram не отправлен": [
+  "Hesabat Telegram-a göndərilmədi",
+  "Report was not sent to Telegram"
+ ],
+ "Telegram не настроен: Настройки → Отчёт в Telegram": [
+  "Telegram qurulmayıb: Parametrlər → Telegram hesabatı",
+  "Telegram is not set up: Settings → Telegram report"
+ ],
+ "Отправлено в Telegram": [
+  "Telegram-a göndərildi",
+  "Sent to Telegram"
+ ],
+ "Не отправлено": [
+  "Göndərilmədi",
+  "Not sent"
+ ],
+ "Отчёт в Telegram": [
+  "Telegram hesabatı",
+  "Telegram report"
+ ],
+ "Когда закрывается смена, вам в Telegram приходит отчёт: выручка, прибыль, расхождение в кассе, что заканчивается. Нужен интернет на компьютере с кассой.": [
+  "Növbə bağlananda Telegram-a hesabat gəlir: gəlir, mənfəət, kassadakı fərq, nə bitir. Kassa kompüterində internet lazımdır.",
+  "When a shift is closed, a report arrives in your Telegram: revenue, profit, cash difference, what is running low. The till computer needs internet."
+ ],
+ "В Telegram найдите @BotFather, отправьте ему /newbot, придумайте имя бота — он пришлёт токен (длинный код). Скопируйте его.": [
+  "Telegram-da @BotFather tapın, ona /newbot göndərin, botun adını yazın — o token (uzun kod) göndərəcək. Onu köçürün.",
+  "In Telegram find @BotFather, send it /newbot, choose a name for the bot — it sends a token (a long code). Copy it."
+ ],
+ "Откройте своего нового бота и нажмите Start (или добавьте бота в группу и напишите там что-нибудь).": [
+  "Yeni botunuzu açın və Start düyməsini basın (və ya botu qrupa əlavə edib orada nəsə yazın).",
+  "Open your new bot and press Start (or add the bot to a group and write something there)."
+ ],
+ "Вставьте токен ниже, нажмите «Найти мой Chat ID» и выберите свой чат. Затем «Сохранить» и «Отправить тест».": [
+  "Tokeni aşağıya yapışdırın, «Chat ID-mi tap» düyməsini basın və çatınızı seçin. Sonra «Saxla» və «Test göndər».",
+  "Paste the token below, press “Find my Chat ID” and choose your chat. Then “Save” and “Send test”."
+ ],
+ "Токен бота": [
+  "Botun tokeni",
+  "Bot token"
+ ],
+ "сохранён (оставьте пустым, чтобы не менять)": [
+  "saxlanılıb (dəyişmək istəmirsinizsə boş buraxın)",
+  "saved (leave empty to keep)"
+ ],
+ "Отправлять отчёт автоматически при закрытии смены": [
+  "Növbə bağlananda hesabatı avtomatik göndər",
+  "Send the report automatically when a shift is closed"
+ ],
+ "Найти мой Chat ID": [
+  "Chat ID-mi tap",
+  "Find my Chat ID"
+ ],
+ "Отправить тест": [
+  "Test göndər",
+  "Send test"
+ ],
+ "Настроено": [
+  "Quruldu",
+  "Set up"
+ ],
+ "Не настроено": [
+  "Qurulmayıb",
+  "Not set up"
+ ],
+ "Токен хранится только на этом компьютере и никуда, кроме Telegram, не отправляется. Любой, у кого есть токен, может писать от имени бота — не показывайте его другим.": [
+  "Token yalnız bu kompüterdə saxlanılır və Telegram-dan başqa heç yerə göndərilmir. Tokeni olan hər kəs botun adından yaza bilər — onu başqalarına göstərməyin.",
+  "The token is kept only on this computer and is sent nowhere except Telegram. Anyone with the token can write as the bot — do not show it to others."
+ ],
+ "Не удалось связаться с Telegram": [
+  "Telegram ilə əlaqə qurulmadı",
+  "Could not reach Telegram"
+ ],
+ "Чатов пока нет. Откройте своего бота в Telegram, нажмите Start или напишите ему и повторите.": [
+  "Hələ çat yoxdur. Botunuzu Telegram-da açın, Start basın və ya ona yazın, sonra təkrarlayın.",
+  "No chats yet. Open your bot in Telegram, press Start or write to it, then try again."
+ ],
+ "Найден чат: {n}": [
+  "Çat tapıldı: {n}",
+  "Chat found: {n}"
+ ],
+ "настройка Telegram": [
+  "Telegram-ın qurulması",
+  "Telegram setup"
+ ],
+ "Не сохранено": [
+  "Saxlanılmadı",
+  "Not saved"
+ ],
+ "Сохранено. Нажмите «Отправить тест».": [
+  "Saxlanıldı. «Test göndər» düyməsini basın.",
+  "Saved. Press “Send test”."
+ ],
+ "Сохранено. Укажите ещё токен и Chat ID.": [
+  "Saxlanıldı. Token və Chat ID-ni də göstərin.",
+  "Saved. Now enter the token and Chat ID too."
+ ],
+ "Тестовое сообщение отправлено — проверьте Telegram": [
+  "Test mesajı göndərildi — Telegram-ı yoxlayın",
+  "Test message sent — check Telegram"
+ ],
+ "Отправить отчёт в Telegram": [
+  "Hesabatı Telegram-a göndər",
+  "Send the report to Telegram"
+ ],
  "Вставьте ключ": [
   "Açarı daxil edin",
   "Paste the key"

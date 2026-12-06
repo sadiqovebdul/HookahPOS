@@ -1,13 +1,13 @@
 ﻿; HookahPOS installer script (Inno Setup 6.3 or newer).
 ; This file MUST stay UTF-8 *with BOM* - it contains Cyrillic text and a Cyrillic file name.
-; The version is passed by the build: ISCC /DAppVersion=1.5.0 installer\HookahPOS.iss
+; The version is passed by the build: ISCC /DAppVersion=1.6.0 installer\HookahPOS.iss
 
 #if Ver < 0x06030000
   #error Inno Setup 6.3 or newer is required.
 #endif
 
 #ifndef AppVersion
-  #define AppVersion "1.5.0"
+  #define AppVersion "1.6.0"
 #endif
 #define AppName "HookahPOS"
 #define AppPublisher "Abo Team MMC"
@@ -62,14 +62,23 @@ Name: "{autodesktop}\HookahPOS"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{
 Name: "{userstartup}\HookahPOS"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\HookahPOS_Icon.ico"; Tasks: startup
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "Запустить HookahPOS"; Flags: postinstall nowait skipifsilent
+; --restarted: if an old window is still open it reloads itself onto the new version, so no second window is opened.
+Filename: "{app}\{#AppExeName}"; Parameters: "{code:RestartArg}"; Description: "Запустить HookahPOS"; Flags: postinstall nowait skipifsilent
 ; An update started from inside HookahPOS runs the installer silently with /RESTARTAPP=1 and must start the new version.
-Filename: "{app}\{#AppExeName}"; Flags: nowait runasoriginaluser; Check: ShouldRestartApp
+Filename: "{app}\{#AppExeName}"; Parameters: "{code:RestartArg}"; Flags: nowait runasoriginaluser; Check: ShouldRestartApp
 
 [Code]
+var
+  WasRunning: Boolean;
+
 function ShouldRestartApp(): Boolean;
 begin
   Result := ExpandConstant('{param:RESTARTAPP|0}') = '1';
+end;
+
+function RestartArg(Param: String): String;
+begin
+  if WasRunning or ShouldRestartApp() then Result := '--restarted' else Result := '';
 end;
 
 // Stop a running HookahPOS.exe (background server) so files can be replaced or removed.
@@ -77,7 +86,8 @@ procedure StopHookahPOS();
 var
   ResultCode: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    WasRunning := True;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

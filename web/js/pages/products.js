@@ -4,7 +4,7 @@ import { $, $$, esc, uid, num, int, r2, cents, norm, parseCsv, toCsv, download, 
 import { t, money, fmtNum, fmtDateTime, fmtDate } from "../i18n.js";
 import { modal, toast, confirmBox, head, tabs, on, pill } from "../ui.js";
 import { register, rerender, onNavigate } from "../router.js";
-import { activeProducts, findByCode, lowStock, minOf, receiveGoods, receiptDocs, cancelReceipt, applyInventory, movements, reorderList, WRITEOFF_REASONS, productHasHistory, adjustStock } from "../domain.js";
+import { activeProducts, stockItems, isBundle, findByCode, lowStock, minOf, receiveGoods, receiptDocs, cancelReceipt, applyInventory, movements, reorderList, WRITEOFF_REASONS, productHasHistory, adjustStock } from "../domain.js";
 import { requireAdmin, requireManager, audit, userName, isCashier } from "../auth.js";
 import { productDialog, adjustDialog, labelDialog, deleteProduct } from "./productform.js";
 import { orderText, printOrder } from "../print.js";
@@ -84,7 +84,7 @@ ${isCashier() ? "" : `<button data-act="import">⇧ ${esc(t("Импорт CSV"))
       ? shown.map((p) => {
           const stock = Number(p.stock) || 0;
           const pillKind = stock <= 0 ? "red" : stock <= minOf(p) ? "amber" : "green";
-          return `<tr><td><input type="checkbox" data-sel="${p.id}" ${st.selected.has(p.id) ? "checked" : ""}></td><td><b>${esc(p.name)}</b>${p.favorite ? ' <span style="color:#e0a526">★</span>' : ""}${p.brand ? `<div class="muted" style="font-size:11px">${esc(p.brand)}</div>` : ""}</td><td class="mono">${esc(p.barcode || "—")}</td><td>${esc(p.category ? t(p.category) : "—")}</td><td class="num">${money(p.price)}</td>${hideCost ? "" : `<td class="num">${money(p.cost)}</td>`}<td class="num"><span class="pill ${pillKind}">${stock}</span></td><td><div class="actions"><button class="small" data-edit="${p.id}">${esc(t("Изменить"))}</button><button class="small" data-recv="${p.id}" title="${esc(t("Принять этот товар"))}">📥</button><button class="small" data-adj="${p.id}" title="${esc(t("Списать / скорректировать"))}">±</button><button class="small ghost" data-hist="${p.id}" title="${esc(t("История движения"))}">⇄</button>${isCashier() ? "" : `<button class="small danger" data-delp="${p.id}" title="${esc(t("Удалить / в архив"))}">×</button>`}</div></td></tr>`;
+          return `<tr><td><input type="checkbox" data-sel="${p.id}" ${st.selected.has(p.id) ? "checked" : ""}></td><td><b>${esc(p.name)}</b>${isBundle(p) ? ` <span class="pill" title="${esc(t("Набор"))}">📦 ${esc(t("набор"))}</span>` : ""}${p.favorite ? ' <span style="color:#e0a526">★</span>' : ""}${p.brand ? `<div class="muted" style="font-size:11px">${esc(p.brand)}</div>` : ""}</td><td class="mono">${esc(p.barcode || "—")}</td><td>${esc(p.category ? t(p.category) : "—")}</td><td class="num">${money(p.price)}</td>${hideCost ? "" : `<td class="num">${money(p.cost)}</td>`}<td class="num"><span class="pill ${pillKind}">${stock}</span></td><td><div class="actions"><button class="small" data-edit="${p.id}">${esc(t("Изменить"))}</button>${isBundle(p) ? "" : `<button class="small" data-recv="${p.id}" title="${esc(t("Принять этот товар"))}">📥</button><button class="small" data-adj="${p.id}" title="${esc(t("Списать / скорректировать"))}">±</button>`}<button class="small ghost" data-hist="${p.id}" title="${esc(t("История движения"))}">⇄</button>${isCashier() ? "" : `<button class="small danger" data-delp="${p.id}" title="${esc(t("Удалить / в архив"))}">×</button>`}</div></td></tr>`;
         }).join("")
       : `<tr><td colspan="8" class="empty">${esc(db.products.length ? t("Ничего не найдено") : t("Товаров пока нет. Добавьте первый товар."))}</td></tr>`
   }</tbody></table></div>${all.length > shown.length ? `<div style="text-align:center;margin-top:12px"><button data-act="more">${esc(t("Показать ещё"))} (${all.length - shown.length})</button></div>` : ""}`;
@@ -94,6 +94,7 @@ ${isCashier() ? "" : `<button data-act="import">⇧ ${esc(t("Импорт CSV"))
 function recvCost(p) { return p.cost || 0; }
 
 function addRecvLine(p, qty = 1) {
+  if (isBundle(p)) return toast(t("Набор не принимают на склад — принимайте товары, из которых он состоит"), "bad");
   const have = st.recv.lines.find((l) => l.productId === p.id);
   if (have) have.qty = int(have.qty) + qty;
   else st.recv.lines.push({ productId: p.id, qty, cost: String(recvCost(p)), price: String(p.price ?? "") });
@@ -111,7 +112,7 @@ function recvTotals() {
 function receiveTab() {
   const r = st.recv;
   const suppliers = db.suppliers.slice().sort((a, b) => a.name.localeCompare(b.name));
-  const matches = r.q.trim() ? activeProducts().filter((p) => { const hay = norm(`${p.name} ${p.barcode || ""} ${p.sku || ""} ${p.brand || ""}`); return norm(r.q).split(/\s+/).every((w) => hay.includes(w)); }).slice(0, 8) : [];
+  const matches = r.q.trim() ? stockItems().filter((p) => { const hay = norm(`${p.name} ${p.barcode || ""} ${p.sku || ""} ${p.brand || ""}`); return norm(r.q).split(/\s+/).every((w) => hay.includes(w)); }).slice(0, 8) : [];
   const tot = recvTotals();
   const hideCost = isCashier();
   const lines = r.lines.map((l, i) => {
@@ -158,7 +159,7 @@ async function scanReceive(value) {
   if (!v) return;
   let p = findByCode(v);
   if (!p) {
-    const list = activeProducts().filter((x) => norm(x.name).includes(norm(v)));
+    const list = stockItems().filter((x) => norm(x.name).includes(norm(v)));
     if (list.length === 1) p = list[0];
     else if (list.length > 1) return;
     else if (/^[0-9A-Za-z\-]{6,}$/.test(v)) {
@@ -184,7 +185,7 @@ async function scanReceive(value) {
 /* ====================================================== inventory */
 function invList() {
   const q = norm(st.inv.q.trim());
-  return activeProducts()
+  return stockItems()
     .filter((p) => (st.inv.cat === "*" || (p.category || "") === st.inv.cat) && (!q || norm(`${p.name} ${p.barcode || ""} ${p.sku || ""}`).includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
@@ -379,7 +380,7 @@ async function importCsv(file) {
 
 export function exportProductsCsv() {
   const head_ = [t("Название"), t("Штрихкод"), t("Категория"), t("Цена"), t("Закупка"), t("Остаток"), t("Артикул"), t("Бренд"), t("Минимум")];
-  download("HookahPOS_products.csv", toCsv([head_, ...db.products.filter((p) => p.active !== false).map((p) => [p.name, p.barcode, p.category, p.price, p.cost, p.stock, p.sku, p.brand, p.minStock ?? ""])]), "text/csv;charset=utf-8");
+  download("HookahPOS_products.csv", toCsv([head_, ...db.products.filter((p) => p.active !== false && !isBundle(p)).map((p) => [p.name, p.barcode, p.category, p.price, p.cost, p.stock, p.sku, p.brand, p.minStock ?? ""])]), "text/csv;charset=utf-8");
 }
 
 /* ====================================================== events */
@@ -506,6 +507,7 @@ function invScan(input) {
   if (!v) return;
   const p = findByCode(v) || activeProducts().find((x) => norm(x.name) === norm(v));
   if (!p) return toast(t("Товар не найден"), "bad");
+  if (isBundle(p)) return toast(t("Набор не считают при инвентаризации — считайте его товары"), "bad");
   const cur = st.inv.counts.get(p.id);
   st.inv.counts.set(p.id, String((cur === undefined || cur === "" ? 0 : int(cur)) + 1));
   st.inv.q = ""; st.inv.cat = "*";

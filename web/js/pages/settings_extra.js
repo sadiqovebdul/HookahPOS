@@ -1,5 +1,6 @@
 // Settings panels for: backup copy to a second folder, reports on the phone, program update.
 import { esc } from "../util.js";
+import { db, touchSettings } from "../store.js";
 import { t, fmtDateTime } from "../i18n.js";
 import { toast, blockScreen, on } from "../ui.js";
 import { requireAdmin, audit } from "../auth.js";
@@ -13,9 +14,11 @@ let extra = null; // {dir,lastOk,lastFile,lastError}
 let mobile = null; // {enabled,urls,token,error}
 let upd = { state: "idle", msg: "" }; // idle | checking | none | newer | error | busy
 let current = "";
+let tg = { tokenSet: false, chat: "", configured: false }; // Telegram report settings (the token itself never comes back)
+let tgChats = []; // chats found for the bot
 
 export function extraHtml() {
-  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
+  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xTelegram" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
 }
 
 function backupPanel() {
@@ -55,9 +58,21 @@ function updatePanel() {
 <div><div class="muted" style="font-size:12.5px">${esc(t("Из файла: выберите скачанный установщик HookahPOS_Setup_…_x64.exe или zip из GitHub (Actions → Artifacts)."))}</div><div class="actions" style="margin-top:8px"><button data-x="upd-file" ${state === "busy" ? "disabled" : ""}>📂 ${esc(t("Обновить из файла…"))}</button><input type="file" id="xUpdFile" accept=".exe,.zip" class="hidden"></div><div class="muted" style="font-size:12px;margin-top:6px">${esc(t("Данные магазина не затрагиваются. Программа закроется и запустится заново."))}</div></div></div>`;
 }
 
+function telegramPanel() {
+  const found = tgChats.length ? `<div style="margin-top:6px">${tgChats.map((c) => `<button type="button" class="small" data-x="tg-pick" data-id="${c.id}" style="margin:0 6px 6px 0">${esc(c.name || "?")} · <span class="mono">${c.id}</span></button>`).join("")}</div>` : "";
+  return `<h3 style="margin-top:0">✈ ${esc(t("Отчёт в Telegram"))}</h3><p class="muted" style="margin-top:0">${esc(t("Когда закрывается смена, вам в Telegram приходит отчёт: выручка, прибыль, расхождение в кассе, что заканчивается. Нужен интернет на компьютере с кассой."))}</p>
+<ol class="muted" style="font-size:12.5px;margin:0 0 10px;padding-left:18px"><li>${esc(t("В Telegram найдите @BotFather, отправьте ему /newbot, придумайте имя бота — он пришлёт токен (длинный код). Скопируйте его."))}</li><li>${esc(t("Откройте своего нового бота и нажмите Start (или добавьте бота в группу и напишите там что-нибудь)."))}</li><li>${esc(t("Вставьте токен ниже, нажмите «Найти мой Chat ID» и выберите свой чат. Затем «Сохранить» и «Отправить тест»."))}</li></ol>
+<div class="grid cols2"><div class="field"><label for="xTgToken">${esc(t("Токен бота"))}</label><input id="xTgToken" type="password" autocomplete="off" spellcheck="false" placeholder="${tg.tokenSet ? "•••••••• " + esc(t("сохранён (оставьте пустым, чтобы не менять)")) : "123456789:AAE…"}"></div>
+<div class="field"><label for="xTgChat">Chat ID</label><input id="xTgChat" value="${esc(tg.chat || "")}" autocomplete="off" spellcheck="false" placeholder="123456789">${found}</div></div>
+<div class="checkrow" style="margin:8px 0"><input type="checkbox" id="xTgAuto" ${db.settings.telegramAuto === false ? "" : "checked"}><label for="xTgAuto">${esc(t("Отправлять отчёт автоматически при закрытии смены"))}</label></div>
+<div class="actions"><button data-x="tg-detect">${esc(t("Найти мой Chat ID"))}</button><button class="primary" data-x="tg-save">${esc(t("Сохранить"))}</button><button data-x="tg-test" ${tg.configured ? "" : "disabled"}>${esc(t("Отправить тест"))}</button>${tg.tokenSet ? `<button data-x="tg-off">${esc(t("Отключить"))}</button>` : ""}</div>
+<div class="muted" style="font-size:12px;margin-top:8px">${tg.configured ? "✓ " + esc(t("Настроено")) : esc(t("Не настроено"))}. ${esc(t("Токен хранится только на этом компьютере и никуда, кроме Telegram, не отправляется. Любой, у кого есть токен, может писать от имени бота — не показывайте его другим."))}</div>`;
+}
+
 function paint() {
   const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
   set("xLicense", license.panelHtml());
+  set("xTelegram", telegramPanel());
   set("xBackup", backupPanel());
   set("xMobile", mobilePanel());
   set("xUpdate", updatePanel());
@@ -65,7 +80,8 @@ function paint() {
 
 export async function loadExtra() {
   try {
-    const [i, m] = await Promise.all([fetch("/api/info").then((r) => r.json()), fetch("/api/mobile").then((r) => r.json()), license.fetchLic()]);
+    const [i, m, g] = await Promise.all([fetch("/api/info").then((r) => r.json()), fetch("/api/mobile").then((r) => r.json()), fetch("/api/telegram", { cache: "no-store" }).then((r) => r.json()).catch(() => tg), license.fetchLic()]);
+    tg = g;
     extra = i.extra || {};
     mobile = m;
     current = i.version || "";
@@ -97,6 +113,36 @@ export function mountExtra(root) {
       audit("license", res.license.unlimited ? "unlimited" : res.license.expires);
       license.refreshChip();
       toast(t("Лицензия активирована"));
+      paint();
+    } else if (a === "tg-detect") {
+      const r = await post("/api/telegram/detect", { token: document.getElementById("xTgToken").value.trim() });
+      if (!r.ok) return toast(r.error || t("Не удалось связаться с Telegram"), "bad");
+      tgChats = r.chats || [];
+      if (!tgChats.length) toast(t("Чатов пока нет. Откройте своего бота в Telegram, нажмите Start или напишите ему и повторите."), "bad");
+      else if (tgChats.length === 1) { document.getElementById("xTgChat").value = tgChats[0].id; toast(t("Найден чат: {n}", { n: tgChats[0].name })); }
+      const keep = { token: document.getElementById("xTgToken").value, chat: document.getElementById("xTgChat").value };
+      paint();
+      document.getElementById("xTgToken").value = keep.token;
+      document.getElementById("xTgChat").value = keep.chat;
+    } else if (a === "tg-pick") {
+      document.getElementById("xTgChat").value = el.dataset.id;
+    } else if (a === "tg-save") {
+      if (!(await requireAdmin(t("настройка Telegram")))) return;
+      const r = await post("/api/telegram", { token: document.getElementById("xTgToken").value.trim(), chat: document.getElementById("xTgChat").value.trim() });
+      if (!r.ok) return toast(r.error || t("Не сохранено"), "bad");
+      tg = r;
+      audit("telegram_setup", r.configured ? "on" : "partial");
+      toast(r.configured ? t("Сохранено. Нажмите «Отправить тест».") : t("Сохранено. Укажите ещё токен и Chat ID."));
+      paint();
+    } else if (a === "tg-test") {
+      const r = await post("/api/telegram/send", { test: true });
+      toast(r.ok ? "✈ " + t("Тестовое сообщение отправлено — проверьте Telegram") : t("Не отправлено") + ": " + (r.error || ""), r.ok ? "" : "bad");
+    } else if (a === "tg-off") {
+      if (!(await requireAdmin(t("настройка Telegram")))) return;
+      tg = await post("/api/telegram", { clear: true });
+      tgChats = [];
+      audit("telegram_setup", "off");
+      toast(t("Отключено"));
       paint();
     } else if (a === "dir-save" || a === "dir-off") {
       if (!(await requireAdmin(t("папка резервных копий")))) return;
@@ -137,6 +183,7 @@ export function mountExtra(root) {
       document.getElementById("xUpdFile").click();
     }
   });
+  on(root, "change", "#xTgAuto", (el) => { db.settings.telegramAuto = el.checked; touchSettings(); });
   on(root, "change", "#xMob", async (el) => {
     if (!(await requireAdmin(t("доступ с телефона")))) { el.checked = !el.checked; return; }
     mobile = await post("/api/mobile", { enabled: el.checked });
