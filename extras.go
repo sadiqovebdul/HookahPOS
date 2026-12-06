@@ -48,6 +48,12 @@ type config struct {
 	MobileToken    string `json:"mobileToken"`
 	TelegramToken  string `json:"telegramToken,omitempty"` // bot token: stays on this computer, never sent to the browser
 	TelegramChat   string `json:"telegramChat,omitempty"`
+	// WhatsApp Business Cloud API (token stays on this computer, like the Telegram one)
+	WhatsappToken    string `json:"whatsappToken,omitempty"`
+	WhatsappPhoneID  string `json:"whatsappPhoneId,omitempty"`
+	WhatsappTo       string `json:"whatsappTo,omitempty"`
+	WhatsappTemplate string `json:"whatsappTemplate,omitempty"`
+	WhatsappLang     string `json:"whatsappLang,omitempty"`
 }
 
 type extraStatus struct {
@@ -218,6 +224,8 @@ func (a *app) extraRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/telegram", a.telegramSettingsHandler)
 	mux.HandleFunc("/api/telegram/detect", a.telegramDetectHandler)
 	mux.HandleFunc("/api/telegram/send", a.telegramSendHandler)
+	mux.HandleFunc("/api/whatsapp", a.whatsappSettingsHandler)
+	mux.HandleFunc("/api/whatsapp/send", a.whatsappSendHandler)
 }
 
 func readJSONBody(w http.ResponseWriter, r *http.Request, v any) bool {

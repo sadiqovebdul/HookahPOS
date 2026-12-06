@@ -68,13 +68,41 @@ export async function sendTelegram(text) {
   }
 }
 
-/** After closing a shift: sends the report if Telegram is set up and automatic sending is on. Never throws. */
-export async function autoShiftReport(sh) {
+let waCache = null;
+export async function whatsappState(force = false) {
+  if (waCache && !force) return waCache;
   try {
-    if (db.settings.telegramAuto === false) return;
-    if (!(await telegramState(true)).configured) return;
-    const r = await sendTelegram(shiftReportText(sh));
-    toast(r.ok ? "✈ " + t("Отчёт отправлен в Telegram") : t("Отчёт в Telegram не отправлен") + ": " + (r.error || ""), r.ok ? "" : "bad");
+    waCache = await fetch("/api/whatsapp", { cache: "no-store" }).then((r) => r.json());
+  } catch {
+    waCache = { configured: false };
+  }
+  return waCache;
+}
+
+/** Sends text to the owner's WhatsApp through the Business API. Resolves {ok, error?}. */
+export async function sendWhatsApp(text) {
+  try {
+    const r = await fetch("/api/whatsapp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    return await r.json();
+  } catch {
+    return { ok: false, error: t("Нет связи с программой") };
+  }
+}
+
+/** After closing a shift: sends the report to Telegram and/or WhatsApp if they are set up and automatic sending is on. Never throws. */
+export async function autoShiftReport(sh) {
+  const text = shiftReportText(sh);
+  try {
+    if (db.settings.telegramAuto !== false && (await telegramState(true)).configured) {
+      const r = await sendTelegram(text);
+      toast(r.ok ? t("Отчёт отправлен в Telegram") : t("Отчёт в Telegram не отправлен") + ": " + (r.error || ""), r.ok ? "" : "bad");
+    }
+  } catch {}
+  try {
+    if (db.settings.whatsappAuto !== false && (await whatsappState(true)).configured) {
+      const r = await sendWhatsApp(text);
+      toast(r.ok ? t("Отчёт отправлен в WhatsApp") : t("Отчёт в WhatsApp не отправлен") + ": " + (r.error || ""), r.ok ? "" : "bad");
+    }
   } catch {}
 }
 
@@ -83,10 +111,14 @@ export function openWhatsApp(text) {
   window.open("https://wa.me/?text=" + encodeURIComponent(short), "_blank", "noopener");
 }
 
-/** Buttons "Telegram" / "WhatsApp" for a report: returns nothing, shows a toast. */
+/** Buttons "Telegram" / "WhatsApp" for a report: sends by itself when the messenger is set up, otherwise (WhatsApp) opens a ready message. */
 export async function shareReport(text, via) {
-  if (via === "wa") return openWhatsApp(text);
+  if (via === "wa") {
+    if (!(await whatsappState(true)).configured) return openWhatsApp(text);
+    const r = await sendWhatsApp(text);
+    return toast(r.ok ? t("Отправлено в WhatsApp") : t("Не отправлено") + ": " + (r.error || ""), r.ok ? "" : "bad");
+  }
   if (!(await telegramState(true)).configured) return toast(t("Telegram не настроен: Настройки → Отчёт в Telegram"), "bad");
   const r = await sendTelegram(text);
-  toast(r.ok ? "✈ " + t("Отправлено в Telegram") : t("Не отправлено") + ": " + (r.error || ""), r.ok ? "" : "bad");
+  toast(r.ok ? t("Отправлено в Telegram") : t("Не отправлено") + ": " + (r.error || ""), r.ok ? "" : "bad");
 }

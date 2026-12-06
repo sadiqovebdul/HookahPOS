@@ -32,7 +32,7 @@ import (
 //go:embed web/*
 var appFiles embed.FS
 
-// version is injected by the build: -ldflags "-X main.version=1.7.0".
+// version is injected by the build: -ldflags "-X main.version=1.8.0".
 var version = "dev"
 
 const (

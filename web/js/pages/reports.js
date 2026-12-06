@@ -4,6 +4,7 @@ import { t, money, fmtNum, fmtDate, fmtDateTime, locale } from "../i18n.js";
 import { head, on } from "../ui.js";
 import { register, rerender } from "../router.js";
 import { periodSummaryText, shareReport } from "../reporttext.js";
+import { iconSend, iconChat } from "../icons.js";
 import { periodReport, stockValue, deadStock, debtMap, assortment, isBundle } from "../domain.js";
 
 const st = { range: "7d", from: dayKey(), to: dayKey(), tab: "overview", afilter: "all", alimit: 60 };
@@ -96,7 +97,7 @@ function overviewView() {
   const M = rep.byMethod;
   const methodTotal = Math.max(1, M.cash + M.card + M.transfer + M.debt);
   const bar = (v, tot) => `<div class="bar"><i style="width:${Math.min(100, Math.round((v / (tot || 1)) * 100))}%"></i></div>`;
-  return `${head(t("Отчёты"), `${fmtDate(from)} — ${fmtDate(new Date(to.getTime() - 1))}`, `${tabButtons()}<button data-act="export">⇩ ${esc(t("Экспорт CSV"))}</button><button data-share="tg" title="${esc(t("Отправить сводку в Telegram"))}">✈ Telegram</button><button data-share="wa" title="${esc(t("Отправить в WhatsApp"))}">WhatsApp</button>`)}
+  return `${head(t("Отчёты"), `${fmtDate(from)} — ${fmtDate(new Date(to.getTime() - 1))}`, `${tabButtons()}<button data-act="export">⇩ ${esc(t("Экспорт CSV"))}</button><button data-share="tg" title="${esc(t("Отправить сводку в Telegram"))}">${iconSend()} Telegram</button><button data-share="wa" title="${esc(t("Отправить в WhatsApp"))}">${iconChat()} WhatsApp</button>`)}
 ${toolbarHtml()}
 <div class="stats">${stat(t("Выручка (чистая)"), money(rep.net), `${t("продажи")} ${fmtNum(rep.total)} − ${t("возвраты")} ${fmtNum(rep.refunds)}`)}${stat(t("Валовая прибыль"), money(rep.profit), t("маржа") + " " + fmtNum(rep.margin * 100, 1) + "%", rep.profit < 0 ? "red" : "green")}${stat(t("Чеков"), rep.count, t("средний чек") + " " + money(rep.avgCheck))}${stat(t("Продано штук"), rep.units, t("скидок на") + " " + money(rep.discount))}${stat(t("Расходы из кассы"), money(rep.spent), t("списания по закупке") + " " + money(rep.writeoffCost))}${stat(t("Расходы магазина"), money(rep.bizSpent), t("аренда, зарплата и т.п. (страница «Расходы»)"))}${stat(t("Чистая прибыль"), money(rep.netProfit), t("прибыль − все расходы и списания"), rep.netProfit < 0 ? "red" : "green")}</div>
 <div class="grid cols2"><section class="panel pad"><h3 style="margin:0 0 8px">${esc(t("Выручка и прибыль по дням"))}</h3>${dayItems.length ? barChart(dayItems, { alt: true }) : `<div class="empty">${esc(t("Слишком длинный период для графика по дням"))}</div>`}<div class="legend"><span><i></i>${esc(t("Выручка"))}</span><span><i class="alt"></i>${esc(t("Прибыль"))}</span></div></section>

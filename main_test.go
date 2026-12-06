@@ -814,3 +814,89 @@ func TestRollback(t *testing.T) {
 		t.Fatalf("newer installer as rollback: %d", c)
 	}
 }
+
+func TestWhatsApp(t *testing.T) {
+	type call struct {
+		auth string
+		body map[string]any
+	}
+	var calls []call
+	refuseText := false
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		calls = append(calls, call{r.Header.Get("Authorization"), b})
+		if !strings.HasSuffix(r.URL.Path, "/123456789012345/messages") {
+			w.WriteHeader(404)
+			return
+		}
+		if refuseText && b["type"] == "text" {
+			w.WriteHeader(400)
+			_, _ = w.Write([]byte(`{"error":{"message":"Re-engagement message","code":131047}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"messages":[{"id":"wamid.X"}]}`))
+	}))
+	defer stub.Close()
+	old := whatsappBase
+	whatsappBase = stub.URL
+	defer func() { whatsappBase = old }()
+	_, h := newTestApp(t)
+	js := map[string]string{"Content-Type": "application/json"}
+	const tok = "EAAGabcdefghijklmnopqrstuvwxyz0123456789"
+
+	if rec := do(h, "POST", "/api/whatsapp/send", `{"text":"hi"}`, js); !strings.Contains(rec.Body.String(), "не настроен") {
+		t.Fatalf("unconfigured: %s", rec.Body)
+	}
+	for _, bad := range []string{
+		`{"token":"short","phoneId":"123456789012345","to":"+994501234567"}`,
+		`{"token":"` + tok + `","phoneId":"abc","to":"+994501234567"}`,
+		`{"token":"` + tok + `","phoneId":"123456789012345","to":"hello"}`,
+		`{"token":"` + tok + `","phoneId":"123456789012345","to":"+994501234567","template":"Bad Name"}`,
+		`{"token":"` + tok + `","phoneId":"123456789012345","to":"+994501234567","lang":"русский"}`,
+	} {
+		if rec := do(h, "POST", "/api/whatsapp", bad, js); rec.Code != 400 {
+			t.Fatalf("bad settings accepted: %s -> %d", bad, rec.Code)
+		}
+	}
+	rec := do(h, "POST", "/api/whatsapp", `{"token":"`+tok+`","phoneId":"123456789012345","to":"+994 50 123-45-67"}`, js)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"configured":true`) || !strings.Contains(rec.Body.String(), `"to":"+994501234567"`) || strings.Contains(rec.Body.String(), tok) {
+		t.Fatalf("save: %d %s", rec.Code, rec.Body)
+	}
+	if rec = do(h, "GET", "/api/whatsapp", "", nil); strings.Contains(rec.Body.String(), tok) || !strings.Contains(rec.Body.String(), `"tokenSet":true`) {
+		t.Fatalf("token must never come back: %s", rec.Body)
+	}
+	// plain text goes out as text
+	if rec = do(h, "POST", "/api/whatsapp/send", `{"text":"Смена №1\nВыручка 100"}`, js); !strings.Contains(rec.Body.String(), `"ok":true`) {
+		t.Fatalf("send: %s", rec.Body)
+	}
+	last := calls[len(calls)-1]
+	if last.auth != "Bearer "+tok || last.body["type"] != "text" || last.body["to"] != "+994501234567" || last.body["messaging_product"] != "whatsapp" {
+		t.Fatalf("text request: %+v", last)
+	}
+	// text refused (outside the 24 h window), no template: the reason is reported
+	refuseText = true
+	if rec = do(h, "POST", "/api/whatsapp/send", `{"text":"x"}`, js); !strings.Contains(rec.Body.String(), `"ok":false`) || !strings.Contains(rec.Body.String(), "Re-engagement") {
+		t.Fatalf("refusal must be reported: %s", rec.Body)
+	}
+	// with a template the report goes out through it, as one line
+	do(h, "POST", "/api/whatsapp", `{"phoneId":"123456789012345","to":"+994501234567","template":"shift_report","lang":"ru"}`, js)
+	before := len(calls)
+	if rec = do(h, "POST", "/api/whatsapp/send", `{"text":"Смена №1\n\nВыручка:    100\tAZN"}`, js); !strings.Contains(rec.Body.String(), `"ok":true`) {
+		t.Fatalf("template fallback: %s", rec.Body)
+	}
+	if len(calls) != before+2 {
+		t.Fatalf("expected a text try and a template send, got %d calls", len(calls)-before)
+	}
+	tpl := calls[len(calls)-1].body
+	raw, _ := json.Marshal(tpl)
+	if tpl["type"] != "template" || !strings.Contains(string(raw), `"shift_report"`) || !strings.Contains(string(raw), `"ru"`) || strings.Contains(string(raw), `\n`) || strings.Contains(string(raw), `\t`) || strings.Contains(string(raw), "    ") {
+		t.Fatalf("template request: %s", raw)
+	}
+	if !strings.Contains(string(raw), "Смена №1 | Выручка: 100 AZN") {
+		t.Fatalf("template text not compacted: %s", raw)
+	}
+	if rec = do(h, "POST", "/api/whatsapp", `{"clear":true}`, js); strings.Contains(rec.Body.String(), `"configured":true`) {
+		t.Fatalf("clear: %s", rec.Body)
+	}
+}

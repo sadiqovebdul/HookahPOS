@@ -7,6 +7,7 @@ import { requireAdmin, audit } from "../auth.js";
 import { qrSvg } from "../qr.js";
 import * as license from "../license.js";
 import * as updates from "../updates.js";
+import { iconSend, iconChat } from "../icons.js";
 
 const J = { "Content-Type": "application/json" };
 const post = (url, body = {}) => fetch(url, { method: "POST", headers: J, body: JSON.stringify(body) }).then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j })));
@@ -18,9 +19,10 @@ let current = "";
 let rb = { state: "idle", versions: [], msg: "", min: "" }; // rollback list: idle | loading | list | error
 let tg = { tokenSet: false, chat: "", configured: false }; // Telegram report settings (the token itself never comes back)
 let tgChats = []; // chats found for the bot
+let wa = { tokenSet: false, phoneId: "", to: "", template: "", lang: "ru", configured: false }; // WhatsApp Business API settings (the token never comes back)
 
 export function extraHtml() {
-  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xTelegram" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
+  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xTelegram" style="grid-column:1/-1"></section><section class="panel pad" id="xWhatsapp" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
 }
 
 function backupPanel() {
@@ -76,7 +78,7 @@ function rollbackPanel() {
 
 function telegramPanel() {
   const found = tgChats.length ? `<div style="margin-top:6px">${tgChats.map((c) => `<button type="button" class="small" data-x="tg-pick" data-id="${c.id}" style="margin:0 6px 6px 0">${esc(c.name || "?")} · <span class="mono">${c.id}</span></button>`).join("")}</div>` : "";
-  return `<h3 style="margin-top:0">✈ ${esc(t("Отчёт в Telegram"))}</h3><p class="muted" style="margin-top:0">${esc(t("Когда закрывается смена, вам в Telegram приходит отчёт: выручка, прибыль, расхождение в кассе, что заканчивается. Нужен интернет на компьютере с кассой."))}</p>
+  return `<h3 style="margin-top:0">${iconSend(18)} ${esc(t("Отчёт в Telegram"))}</h3><p class="muted" style="margin-top:0">${esc(t("Когда закрывается смена, вам в Telegram приходит отчёт: выручка, прибыль, расхождение в кассе, что заканчивается. Нужен интернет на компьютере с кассой."))}</p>
 <ol class="muted" style="font-size:12.5px;margin:0 0 10px;padding-left:18px"><li>${esc(t("В Telegram найдите @BotFather, отправьте ему /newbot, придумайте имя бота — он пришлёт токен (длинный код). Скопируйте его."))}</li><li>${esc(t("Откройте своего нового бота и нажмите Start (или добавьте бота в группу и напишите там что-нибудь)."))}</li><li>${esc(t("Вставьте токен ниже, нажмите «Найти мой Chat ID» и выберите свой чат. Затем «Сохранить» и «Отправить тест»."))}</li></ol>
 <div class="grid cols2"><div class="field"><label for="xTgToken">${esc(t("Токен бота"))}</label><input id="xTgToken" type="password" autocomplete="off" spellcheck="false" placeholder="${tg.tokenSet ? "•••••••• " + esc(t("сохранён (оставьте пустым, чтобы не менять)")) : "123456789:AAE…"}"></div>
 <div class="field"><label for="xTgChat">Chat ID</label><input id="xTgChat" value="${esc(tg.chat || "")}" autocomplete="off" spellcheck="false" placeholder="123456789">${found}</div></div>
@@ -85,10 +87,22 @@ function telegramPanel() {
 <div class="muted" style="font-size:12px;margin-top:8px">${tg.configured ? "✓ " + esc(t("Настроено")) : esc(t("Не настроено"))}. ${esc(t("Токен хранится только на этом компьютере и никуда, кроме Telegram, не отправляется. Любой, у кого есть токен, может писать от имени бота — не показывайте его другим."))}</div>`;
 }
 
+function whatsappPanel() {
+  const L = (id, label, val, ph, type = "text") => `<div class="field"><label for="${id}">${esc(label)}</label><input id="${id}" type="${type}" value="${esc(val || "")}" autocomplete="off" spellcheck="false" placeholder="${esc(ph)}"></div>`;
+  return `<h3 style="margin-top:0">${iconChat(18)} ${esc(t("Отчёт в WhatsApp (автоматически)"))}</h3><p class="muted" style="margin-top:0">${esc(t("Автоматическая отправка в WhatsApp возможна только через официальный WhatsApp Business (Meta). Нужен бесплатный аккаунт разработчика Meta. Meta берёт небольшую плату за доставленные шаблонные сообщения (цена зависит от страны). Без этой настройки кнопка «WhatsApp» просто открывает готовое сообщение, которое вы отправляете сами."))}</p>
+<ol class="muted" style="font-size:12.5px;margin:0 0 10px;padding-left:18px"><li>${esc(t("Откройте developers.facebook.com → «Мои приложения» → «Создать приложение» (тип «Бизнес») → добавьте продукт WhatsApp."))}</li><li>${esc(t("WhatsApp → «Настройка API»: скопируйте Phone number ID, добавьте свой номер как получателя и подтвердите его кодом."))}</li><li>${esc(t("Токен: временный токен живёт 24 часа. Для постоянного: Business Settings → Пользователи системы → создайте пользователя, назначьте ему приложение и выдайте токен с правом whatsapp_business_messaging."))}</li><li>${esc(t("Шаблон: WhatsApp → «Шаблоны сообщений» → создайте шаблон категории «Utility», имя shift_report, язык русский, текст «Отчёт смены: {{1}}». Дождитесь одобрения Meta."))}</li><li>${esc(t("Вставьте данные ниже, нажмите «Сохранить» и «Отправить тест»."))}</li></ol>
+<div class="grid cols2">${L("xWaToken", t("Токен доступа"), "", wa.tokenSet ? t("сохранён (введите новый, чтобы заменить)") : "EAAG…", "password")}${L("xWaPhone", "Phone number ID", wa.phoneId, "1234567890123456")}
+${L("xWaTo", t("Ваш номер для отчётов"), wa.to, "+994501234567")}<div class="grid cols2" style="gap:8px">${L("xWaTpl", t("Имя шаблона"), wa.template, "shift_report")}${L("xWaLang", t("Язык шаблона"), wa.lang, "ru")}</div></div>
+<div class="checkrow" style="margin:8px 0"><input type="checkbox" id="xWaAuto" ${db.settings.whatsappAuto === false ? "" : "checked"}><label for="xWaAuto">${esc(t("Отправлять отчёт автоматически при закрытии смены"))}</label></div>
+<div class="actions"><button class="primary" data-x="wa-save">${esc(t("Сохранить"))}</button><button data-x="wa-test" ${wa.configured ? "" : "disabled"}>${esc(t("Отправить тест"))}</button>${wa.tokenSet || wa.phoneId || wa.to ? `<button data-x="wa-off">${esc(t("Отключить"))}</button>` : ""}</div>
+<div class="muted" style="font-size:12px;margin-top:8px">${wa.configured ? "✓ " + esc(t("Настроено")) : esc(t("Не настроено"))}. ${esc(t("Если сообщение обычным текстом не проходит (прошло больше 24 часов с вашего последнего сообщения номеру бизнеса), отчёт уходит через шаблон. Токен хранится только на этом компьютере."))}</div>`;
+}
+
 function paint() {
   const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
   set("xLicense", license.panelHtml());
   set("xTelegram", telegramPanel());
+  set("xWhatsapp", whatsappPanel());
   set("xBackup", backupPanel());
   set("xMobile", mobilePanel());
   set("xUpdate", updatePanel());
@@ -96,8 +110,9 @@ function paint() {
 
 export async function loadExtra() {
   try {
-    const [i, m, g] = await Promise.all([fetch("/api/info").then((r) => r.json()), fetch("/api/mobile").then((r) => r.json()), fetch("/api/telegram", { cache: "no-store" }).then((r) => r.json()).catch(() => tg), license.fetchLic()]);
+    const [i, m, g, w] = await Promise.all([fetch("/api/info").then((r) => r.json()), fetch("/api/mobile").then((r) => r.json()), fetch("/api/telegram", { cache: "no-store" }).then((r) => r.json()).catch(() => tg), fetch("/api/whatsapp", { cache: "no-store" }).then((r) => r.json()).catch(() => wa), license.fetchLic()]);
     tg = g;
+    wa = w;
     extra = i.extra || {};
     mobile = m;
     current = i.version || "";
@@ -139,12 +154,31 @@ export function mountExtra(root) {
       paint();
     } else if (a === "tg-test") {
       const r = await post("/api/telegram/send", { test: true });
-      toast(r.ok ? "✈ " + t("Тестовое сообщение отправлено — проверьте Telegram") : t("Не отправлено") + ": " + (r.error || ""), r.ok ? "" : "bad");
+      toast(r.ok ? t("Тестовое сообщение отправлено — проверьте Telegram") : t("Не отправлено") + ": " + (r.error || ""), r.ok ? "" : "bad");
     } else if (a === "tg-off") {
       if (!(await requireAdmin(t("настройка Telegram")))) return;
       tg = await post("/api/telegram", { clear: true });
       tgChats = [];
       audit("telegram_setup", "off");
+      toast(t("Отключено"));
+      paint();
+    } else if (a === "wa-save") {
+      if (!(await requireAdmin(t("настройка WhatsApp")))) return;
+      const v = (id) => document.getElementById(id).value.trim();
+      const r = await post("/api/whatsapp", { token: v("xWaToken"), phoneId: v("xWaPhone"), to: v("xWaTo"), template: v("xWaTpl"), lang: v("xWaLang") });
+      if (!r.ok) return toast(r.error || t("Не сохранено"), "bad");
+      wa = r;
+      audit("whatsapp_setup", r.configured ? "on" : "partial");
+      toast(r.configured ? t("Сохранено. Нажмите «Отправить тест».") : t("Сохранено. Укажите токен, Phone number ID и номер."));
+      paint();
+    } else if (a === "wa-test") {
+      toast(t("Отправка…"));
+      const r = await post("/api/whatsapp/send", { test: true });
+      toast(r.ok ? t("Тестовое сообщение отправлено — проверьте WhatsApp") : t("Не отправлено") + ": " + (r.error || ""), r.ok ? "" : "bad");
+    } else if (a === "wa-off") {
+      if (!(await requireAdmin(t("настройка WhatsApp")))) return;
+      wa = await post("/api/whatsapp", { clear: true });
+      audit("whatsapp_setup", "off");
       toast(t("Отключено"));
       paint();
     } else if (a === "dir-save" || a === "dir-off") {
@@ -197,6 +231,7 @@ export function mountExtra(root) {
     }
   });
   on(root, "change", "#xTgAuto", (el) => { db.settings.telegramAuto = el.checked; touchSettings(); });
+  on(root, "change", "#xWaAuto", (el) => { db.settings.whatsappAuto = el.checked; touchSettings(); });
   on(root, "change", "#xMob", async (el) => {
     if (!(await requireAdmin(t("доступ с телефона")))) { el.checked = !el.checked; return; }
     mobile = await post("/api/mobile", { enabled: el.checked });

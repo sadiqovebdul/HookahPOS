@@ -305,3 +305,5 @@ td input.cell { height: 34px; width: 92px; border: 1px solid var(--line); border
 .chip-btn.lic.warn { color: var(--amber); background: var(--amber-soft); }
 .chip-btn.upd { color: #fff; background: var(--accent); border-color: transparent; font-weight: 600; animation: updpulse 2.4s ease-in-out 3; }
 @keyframes updpulse { 50% { box-shadow: 0 0 0 5px var(--accent-soft); } }
+.mi { vertical-align: -3px; flex: none; }
+button .mi { margin-right: 2px; }
