@@ -17,6 +17,7 @@ const SCENARIOS = [
   ['support_footer.js', 'Footer, support contacts, translations'],
   ['costs_bundles_telegram.js', 'Shop costs, bundles, assortment analysis, Telegram reports'],
   ['whatsapp.js', 'WhatsApp reports through the Business API, icons, share buttons'],
+  ['app_window.js', 'App window: installable manifest, merged top bar, install guide'],
   ['update_rollback.js', 'Update badge, version rollback, footer in 3 languages'],
 ];
 // The license scenario needs the owner's secret key, which is never in the repository.

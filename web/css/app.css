@@ -307,3 +307,9 @@ td input.cell { height: 34px; width: 92px; border: 1px solid var(--line); border
 @keyframes updpulse { 50% { box-shadow: 0 0 0 5px var(--accent-soft); } }
 .mi { vertical-align: -3px; flex: none; }
 button .mi { margin-right: 2px; }
+
+/* Installed as an Edge app: the window's title bar is our top bar (window controls overlay). */
+@media (display-mode: window-controls-overlay) {
+  .topbar { padding-right: max(20px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px)); -webkit-app-region: drag; app-region: drag; }
+  .topbar button, .topbar a, .topbar input, .topbar select, .topbar .chip-btn { -webkit-app-region: no-drag; app-region: no-drag; }
+}

@@ -11,6 +11,8 @@ import (
 
 func openBrowser(target string) { log.Printf("open %s", target) }
 
+func openBrowserPlain(target string) { log.Printf("open (plain) %s", target) }
+
 func showError(title, text string) { log.Printf("%s: %s", title, text) }
 
 // startInstaller is only recorded on non-Windows systems (tests): nothing is executed.

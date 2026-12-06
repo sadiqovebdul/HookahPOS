@@ -224,6 +224,13 @@ func (a *app) extraRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/telegram", a.telegramSettingsHandler)
 	mux.HandleFunc("/api/telegram/detect", a.telegramDetectHandler)
 	mux.HandleFunc("/api/telegram/send", a.telegramSendHandler)
+	mux.HandleFunc("/api/open-browser", func(w http.ResponseWriter, r *http.Request) {
+		if !readJSONBody(w, r, &struct{}{}) {
+			return
+		}
+		openBrowserPlain(appURL) // a fixed address: nothing from the request is opened
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	})
 	mux.HandleFunc("/api/whatsapp", a.whatsappSettingsHandler)
 	mux.HandleFunc("/api/whatsapp/send", a.whatsappSendHandler)
 }

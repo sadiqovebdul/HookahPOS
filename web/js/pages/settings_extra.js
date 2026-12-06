@@ -8,6 +8,7 @@ import { qrSvg } from "../qr.js";
 import * as license from "../license.js";
 import * as updates from "../updates.js";
 import { iconSend, iconChat } from "../icons.js";
+import * as appwin from "../appwindow.js";
 
 const J = { "Content-Type": "application/json" };
 const post = (url, body = {}) => fetch(url, { method: "POST", headers: J, body: JSON.stringify(body) }).then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j })));
@@ -22,7 +23,7 @@ let tgChats = []; // chats found for the bot
 let wa = { tokenSet: false, phoneId: "", to: "", template: "", lang: "ru", configured: false }; // WhatsApp Business API settings (the token never comes back)
 
 export function extraHtml() {
-  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xTelegram" style="grid-column:1/-1"></section><section class="panel pad" id="xWhatsapp" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
+  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xTelegram" style="grid-column:1/-1"></section><section class="panel pad" id="xWhatsapp" style="grid-column:1/-1"></section><section class="panel pad" id="xWindow" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
 }
 
 function backupPanel() {
@@ -98,11 +99,19 @@ ${L("xWaTo", t("Ваш номер для отчётов"), wa.to, "+994501234567
 <div class="muted" style="font-size:12px;margin-top:8px">${wa.configured ? "✓ " + esc(t("Настроено")) : esc(t("Не настроено"))}. ${esc(t("Если сообщение обычным текстом не проходит (прошло больше 24 часов с вашего последнего сообщения номеру бизнеса), отчёт уходит через шаблон. Токен хранится только на этом компьютере."))}</div>`;
 }
 
+function windowPanel() {
+  const merged = appwin.isMerged();
+  return `<h3 style="margin-top:0">🖥 ${esc(t("Окно программы"))}</h3>${merged
+    ? `<div class="notice good">✓ ${esc(t("Верхняя планка объединена с программой: рамки Windows сверху нет."))}</div>`
+    : `<p class="muted" style="margin-top:0">${esc(t("Сверху над программой видна отдельная рамка окна Windows (её цвет задаёт Windows). Чтобы верхняя планка была одной целой с кассой, один раз установите кассу как приложение Edge."))}</p><div class="actions"><button class="primary" data-x="win-install">${esc(t("Сделать верхнюю планку целой"))}</button></div><div class="muted" style="font-size:12px;margin-top:8px">${esc(t("Откроется обычное окно Edge: нажмите значок «Установить приложение» справа в адресной строке и подтвердите. После этого закройте старое окно кассы и запустите кассу ярлыком снова."))}</div>`}`;
+}
+
 function paint() {
   const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
   set("xLicense", license.panelHtml());
   set("xTelegram", telegramPanel());
   set("xWhatsapp", whatsappPanel());
+  set("xWindow", windowPanel());
   set("xBackup", backupPanel());
   set("xMobile", mobilePanel());
   set("xUpdate", updatePanel());
@@ -180,6 +189,13 @@ export function mountExtra(root) {
       wa = await post("/api/whatsapp", { clear: true });
       audit("whatsapp_setup", "off");
       toast(t("Отключено"));
+      paint();
+    } else if (a === "win-install") {
+      const r = await appwin.install();
+      if (r === "manual") {
+        await post("/api/open-browser");
+        await confirmBox(t("Открылось окно Edge с кассой. Справа в адресной строке нажмите значок «Установить приложение» (или меню ⋯ → Приложения → Установить этот сайт как приложение) и подтвердите. Затем закройте это старое окно кассы и запустите кассу ярлыком — верхняя планка станет одной целой."), { ok: t("Понятно"), cancel: t("Закрыть") });
+      }
       paint();
     } else if (a === "dir-save" || a === "dir-off") {
       if (!(await requireAdmin(t("папка резервных копий")))) return;
