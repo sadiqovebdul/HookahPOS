@@ -178,7 +178,7 @@ func TestLicenseHTTP(t *testing.T) {
 	a, h := newTestApp(t)
 	now := t0
 	a.now = func() time.Time { return now }
-	a.lic = newLicenseMgr(a.dir, false, now)
+	a.lic = newLicenseMgr(t.TempDir(), false, now) // fresh dir: newTestApp already stored the real clock in a.dir
 	js := map[string]string{"Content-Type": "application/json"}
 
 	if rec := do(h, "GET", "/api/license", "", nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"trial"`) || !strings.Contains(rec.Body.String(), testMachine) {

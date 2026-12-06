@@ -303,3 +303,5 @@ td input.cell { height: 34px; width: 92px; border: 1px solid var(--line); border
 .lic-lock { z-index: 200; }
 .chip-btn.lic { color: var(--accent-text); background: var(--accent-soft); border-color: transparent; font-weight: 600; }
 .chip-btn.lic.warn { color: var(--amber); background: var(--amber-soft); }
+.chip-btn.upd { color: #fff; background: var(--accent); border-color: transparent; font-weight: 600; animation: updpulse 2.4s ease-in-out 3; }
+@keyframes updpulse { 50% { box-shadow: 0 0 0 5px var(--accent-soft); } }

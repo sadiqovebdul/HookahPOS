@@ -2,10 +2,11 @@
 import { esc } from "../util.js";
 import { db, touchSettings } from "../store.js";
 import { t, fmtDateTime } from "../i18n.js";
-import { toast, blockScreen, on } from "../ui.js";
+import { toast, on, confirmBox } from "../ui.js";
 import { requireAdmin, audit } from "../auth.js";
 import { qrSvg } from "../qr.js";
 import * as license from "../license.js";
+import * as updates from "../updates.js";
 
 const J = { "Content-Type": "application/json" };
 const post = (url, body = {}) => fetch(url, { method: "POST", headers: J, body: JSON.stringify(body) }).then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j })));
@@ -14,6 +15,7 @@ let extra = null; // {dir,lastOk,lastFile,lastError}
 let mobile = null; // {enabled,urls,token,error}
 let upd = { state: "idle", msg: "" }; // idle | checking | none | newer | error | busy
 let current = "";
+let rb = { state: "idle", versions: [], msg: "", min: "" }; // rollback list: idle | loading | list | error
 let tg = { tokenSet: false, chat: "", configured: false }; // Telegram report settings (the token itself never comes back)
 let tgChats = []; // chats found for the bot
 
@@ -55,7 +57,21 @@ function updatePanel() {
     : state === "checking" ? `<div class="muted" style="margin-top:8px">…</div>` : "";
   return `<h3 style="margin-top:0">${esc(t("Обновление программы"))} <span class="muted" style="font-weight:400;font-size:13px">· ${esc(t("Версия"))} ${esc(current)}</span></h3>
 <div class="grid cols2"><div><div class="muted" style="font-size:12.5px">${esc(t("Из интернета (GitHub). Перед обновлением программа сама делает резервную копию."))}</div><div class="actions" style="margin-top:8px"><button data-x="upd-check">⟳ ${esc(t("Проверить обновления"))}</button></div>${online}</div>
-<div><div class="muted" style="font-size:12.5px">${esc(t("Из файла: выберите скачанный установщик HookahPOS_Setup_…_x64.exe или zip из GitHub (Actions → Artifacts)."))}</div><div class="actions" style="margin-top:8px"><button data-x="upd-file" ${state === "busy" ? "disabled" : ""}>📂 ${esc(t("Обновить из файла…"))}</button><input type="file" id="xUpdFile" accept=".exe,.zip" class="hidden"></div><div class="muted" style="font-size:12px;margin-top:6px">${esc(t("Данные магазина не затрагиваются. Программа закроется и запустится заново."))}</div></div></div>`;
+<div><div class="muted" style="font-size:12.5px">${esc(t("Из файла: выберите скачанный установщик HookahPOS_Setup_…_x64.exe или zip из GitHub (Actions → Artifacts)."))}</div><div class="actions" style="margin-top:8px"><button data-x="upd-file" ${state === "busy" ? "disabled" : ""}>📂 ${esc(t("Обновить из файла…"))}</button><input type="file" id="xUpdFile" accept=".exe,.zip" class="hidden"></div><div class="muted" style="font-size:12px;margin-top:6px">${esc(t("Данные магазина не затрагиваются. Программа закроется и запустится заново."))}</div></div></div>
+<div class="checkrow" style="margin-top:12px"><input type="checkbox" id="xUpdAuto" ${updates.enabled() ? "checked" : ""}><label for="xUpdAuto">${esc(t("Сообщать о новой версии на главном экране"))}</label></div>
+${rollbackPanel()}`;
+}
+
+function rollbackPanel() {
+  const list = rb.state === "list"
+    ? (rb.versions.length
+      ? `<div class="tablewrap" style="margin-top:8px"><table><tbody>${rb.versions.map((v) => `<tr><td><b>${esc(v.version)}</b></td><td class="muted" style="font-size:12px;white-space:pre-wrap">${esc((v.notes || "").split("\n")[0].slice(0, 160))}</td><td style="text-align:right"><button class="small" data-x="rb-go" data-v="${esc(v.version)}">↩ ${esc(t("Вернуться на эту версию"))}</button></td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="muted" style="margin-top:8px">${esc(t("Более ранних версий для отката нет (доступны версии от {m} и старее текущей).", { m: rb.min || "1.5.0" }))}</div>`)
+    : rb.state === "error" ? `<div class="notice warn" style="margin-top:8px">${esc(rb.msg)}<div class="muted" style="font-size:12px">${esc(t("Если интернета нет, откатитесь из файла старого установщика."))}</div></div>`
+    : rb.state === "loading" ? `<div class="muted" style="margin-top:8px">…</div>` : "";
+  return `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><h3 style="margin:0 0 4px;font-size:15px">↩ ${esc(t("Откат версии"))}</h3>
+<div class="muted" style="font-size:12.5px">${esc(t("Если новая версия работает не так, как нужно, можно вернуться на прежнюю. Перед откатом программа делает резервную копию базы. Возможности новой версии, которых нет в старой (например, наборы и расходы), в старой версии работать не будут, но данные сохранятся."))}</div>
+<div class="actions" style="margin-top:8px"><button data-x="rb-list">${esc(t("Показать версии для отката"))}</button><button data-x="rb-file">📂 ${esc(t("Откат из файла…"))}</button><input type="file" id="xRbFile" accept=".exe,.zip" class="hidden"></div>${list}</div>`;
 }
 
 function telegramPanel() {
@@ -87,19 +103,6 @@ export async function loadExtra() {
     current = i.version || "";
   } catch {}
   paint();
-}
-
-function updateDone(version) {
-  blockScreen(t("Обновление запущено"), t("Устанавливается версия {v}. Программа закроется и запустится заново — это займёт около минуты. Данные не потеряются.", { v: version }), "OK", () => location.reload());
-  // When the new version answers, reload this window onto it.
-  setTimeout(() => {
-    const iv = setInterval(async () => {
-      try {
-        const i = await fetch("/api/info", { cache: "no-store" }).then((r) => r.json());
-        if (i.version === version) { clearInterval(iv); location.reload(); }
-      } catch {}
-    }, 2500);
-  }, 6000);
 }
 
 export function mountExtra(root) {
@@ -165,19 +168,29 @@ export function mountExtra(root) {
     } else if (a === "upd-check") {
       upd = { state: "checking" };
       paint();
-      const r = await post("/api/update/check");
+      const r = await updates.check();
       current = r.current || current;
       upd = r.error ? { state: "error", msg: r.error } : r.newer ? { state: "newer", latest: r.latest, notes: r.notes } : { state: "none" };
       paint();
     } else if (a === "upd-install") {
-      if (!(await requireAdmin(t("обновление программы")))) return;
       upd = { ...upd, state: "busy" };
       paint();
-      toast(t("Загрузка…"));
-      const r = await post("/api/update/install");
-      if (!r.ok) { upd = { state: "error", msg: r.error || String(r.status) }; return paint(); }
-      audit("update", r.version);
-      updateDone(r.version);
+      const r = await updates.installLatest();
+      if (!r.ok) { upd = r.cancelled ? { state: "newer", latest: updates.avail?.latest, notes: updates.avail?.notes } : { state: "error", msg: r.error || "?" }; paint(); }
+    } else if (a === "rb-list") {
+      rb = { ...rb, state: "loading" };
+      paint();
+      const r = await updates.post("/api/update/releases");
+      rb = r.error || !r.ok ? { state: "error", versions: [], msg: r.error || String(r.status), min: "" } : { state: "list", versions: r.versions || [], msg: "", min: r.min };
+      paint();
+    } else if (a === "rb-go") {
+      const v = el.dataset.v;
+      if (!(await confirmBox(t("Вернуться на версию {v}? Программа закроется и запустится заново. Перед откатом будет сделана резервная копия базы.", { v }), { ok: t("Откатить"), danger: true }))) return;
+      const r = await updates.rollbackTo(v);
+      if (!r.ok && !r.cancelled) { rb = { ...rb, state: "error", msg: r.error || "?" }; paint(); }
+    } else if (a === "rb-file") {
+      if (!(await requireAdmin(t("откат версии")))) return;
+      document.getElementById("xRbFile").click();
     } else if (a === "upd-file") {
       if (!(await requireAdmin(t("обновление программы")))) return;
       document.getElementById("xUpdFile").click();
@@ -190,14 +203,21 @@ export function mountExtra(root) {
     audit("mobile_access", el.checked ? "on" : "off");
     paint();
   });
-  on(root, "change", "#xUpdFile", async (el) => {
+  const upload = async (el, rollback) => {
     const f = el.files?.[0];
     el.value = "";
     if (!f) return;
+    if (rollback && !(await confirmBox(t("Откатить программу на версию из файла {f}? Программа закроется и запустится заново. Перед откатом будет сделана резервная копия базы.", { f: f.name }), { ok: t("Откатить"), danger: true }))) return;
     toast(t("Проверяю файл…"));
-    const r = await fetch("/api/update/upload?name=" + encodeURIComponent(f.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f }).then((x) => x.json().catch(() => ({ ok: false, error: "?" })));
-    if (!r.ok) { upd = { state: "error", msg: r.error || "?" }; return paint(); }
-    audit("update", r.version);
-    updateDone(r.version);
-  });
+    const r = await fetch("/api/update/upload?name=" + encodeURIComponent(f.name) + (rollback ? "&rollback=1" : ""), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f }).then((x) => x.json().catch(() => ({ ok: false, error: "?" })));
+    if (!r.ok) {
+      if (rollback) rb = { ...rb, state: "error", msg: r.error || "?" }; else upd = { state: "error", msg: r.error || "?" };
+      return paint();
+    }
+    audit(rollback ? "rollback" : "update", r.version);
+    updates.updateDone(r.version, rollback);
+  };
+  on(root, "change", "#xUpdFile", (el) => void upload(el, false));
+  on(root, "change", "#xRbFile", (el) => void upload(el, true));
+  on(root, "change", "#xUpdAuto", (el) => { db.settings.updateCheck = el.checked; touchSettings(); updates.refreshChip(); if (el.checked) void updates.autoCheck(); });
 }

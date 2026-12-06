@@ -1,5 +1,23 @@
 // Русский текст — ключ. [азербайджанский, английский]. Нет записи — показывается русский.
 export const DICT = {
+  "Версия {v} доступна": ["Versiya {v} mövcuddur", "Version {v} available"],
+  "Доступна новая версия {v}. Нажмите на значок вверху, чтобы обновить.": ["Yeni versiya {v} mövcuddur. Yeniləmək üçün yuxarıdakı nişana basın.", "New version {v} is available. Click the badge at the top to update."],
+  "Откат запущен": ["Geri qayıtma başladı", "Rollback started"],
+  "откат версии": ["versiyanı geri qaytarmaq", "version rollback"],
+  "Обновить сейчас": ["İndi yenilə", "Update now"],
+  "Перед обновлением программа сама делает резервную копию. Данные не потеряются. Если что-то пойдёт не так, можно вернуться на прежнюю версию: Настройки → Обновление → Откат версии.": ["Yeniləmədən əvvəl proqram özü ehtiyat nüsxə çıxarır. Məlumatlar itmir. Nəsə səhv getsə, əvvəlki versiyaya qayıda bilərsiniz: Parametrlər → Yeniləmə → Versiyanı geri qaytarma.", "The program makes a backup by itself before updating. Your data is safe. If something goes wrong, you can return to the previous version: Settings → Update → Version rollback."],
+  "Сообщать о новой версии на главном экране": ["Yeni versiya haqqında əsas ekranda bildir", "Show new versions on the main screen"],
+  "Вернуться на эту версию": ["Bu versiyaya qayıt", "Go back to this version"],
+  "Более ранних версий для отката нет (доступны версии от {m} и старее текущей).": ["Geri qayıtmaq üçün əvvəlki versiya yoxdur ({m} və cari versiyadan köhnə olanlar mümkündür).", "There are no earlier versions to roll back to (versions from {m} up to older than the current one are allowed)."],
+  "Если интернета нет, откатитесь из файла старого установщика.": ["İnternet yoxdursa, köhnə quraşdırıcı faylından geri qayıdın.", "If there is no internet, roll back from an old installer file."],
+  "Откат версии": ["Versiyanı geri qaytarma", "Version rollback"],
+  "Если новая версия работает не так, как нужно, можно вернуться на прежнюю. Перед откатом программа делает резервную копию базы. Возможности новой версии, которых нет в старой (например, наборы и расходы), в старой версии работать не будут, но данные сохранятся.": ["Yeni versiya lazım olduğu kimi işləmirsə, əvvəlkinə qayıda bilərsiniz. Geri qayıtmadan əvvəl proqram bazanın ehtiyat nüsxəsini çıxarır. Yeni versiyanın köhnədə olmayan imkanları (məsələn, dəstlər və xərclər) köhnə versiyada işləməyəcək, amma məlumatlar saxlanacaq.", "If the new version does not work as you need, you can go back to the previous one. The program makes a database backup before the rollback. Features of the new version that the old one does not have (for example, bundles and costs) will not work in the old version, but your data is kept."],
+  "Показать версии для отката": ["Geri qayıtma versiyalarını göstər", "Show versions to roll back to"],
+  "Откат из файла…": ["Fayldan geri qayıt…", "Roll back from a file…"],
+  "Вернуться на версию {v}? Программа закроется и запустится заново. Перед откатом будет сделана резервная копия базы.": ["{v} versiyasına qayıdılsın? Proqram bağlanacaq və yenidən açılacaq. Geri qayıtmadan əvvəl bazanın ehtiyat nüsxəsi çıxarılacaq.", "Go back to version {v}? The program will close and start again. A database backup is made before the rollback."],
+  "Откатить": ["Geri qaytar", "Roll back"],
+  "Откатить программу на версию из файла {f}? Программа закроется и запустится заново. Перед откатом будет сделана резервная копия базы.": ["Proqram {f} faylındakı versiyaya qaytarılsın? Proqram bağlanacaq və yenidən açılacaq. Geri qayıtmadan əvvəl bazanın ehtiyat nüsxəsi çıxarılacaq.", "Roll the program back to the version from file {f}? The program will close and start again. A database backup is made before the rollback."],
+  "Все права защищены": ["Bütün hüquqlar qorunur", "All rights reserved"],
  "Новый расход": [
   "Yeni xərc",
   "New cost"

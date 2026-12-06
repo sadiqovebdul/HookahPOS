@@ -753,3 +753,64 @@ func TestTelegram(t *testing.T) {
 		t.Fatalf("clear: %s", rec.Body)
 	}
 }
+
+func TestRollback(t *testing.T) {
+	old := version
+	version = "1.6.0"
+	oldRel, oldAll := releaseAPI, releasesAPI
+	t.Cleanup(func() { version, releaseAPI, releasesAPI = old, oldRel, oldAll })
+	exe := append([]byte("MZ"), make([]byte, 2<<20)...)
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/all":
+			asset := func(v string) string {
+				return fmt.Sprintf(`{"name":"HookahPOS_Setup_%s_x64.exe","size":1,"browser_download_url":"%s/dl/%s"}`, v, srv.URL, v)
+			}
+			fmt.Fprintf(w, `[{"tag_name":"v1.7.0","body":"new","assets":[%s]},{"tag_name":"v1.6.0","body":"cur","assets":[%s]},{"tag_name":"v1.5.0","body":"licence","assets":[%s]},{"tag_name":"v1.4.1","body":"old","assets":[%s]},{"tag_name":"v1.5.1","body":"no installer","assets":[]}]`, asset("1.7.0"), asset("1.6.0"), asset("1.5.0"), asset("1.4.1"))
+		case "/dl/1.5.0":
+			_, _ = w.Write(exe)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	releasesAPI = srv.URL + "/all"
+	_, h := newTestApp(t)
+	seedOne(t, h)
+	js := map[string]string{"Content-Type": "application/json"}
+
+	rec := do(h, "POST", "/api/update/releases", `{}`, js)
+	b := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(b, `"version":"1.5.0"`) || strings.Contains(b, `1.4.1`) || strings.Contains(b, `1.7.0`) || strings.Contains(b, `"version":"1.6.0"`) || strings.Contains(b, `1.5.1`) {
+		t.Fatalf("releases must list only 1.5.0: %d %s", rec.Code, b)
+	}
+	for _, v := range []string{"1.4.1", "1.6.0", "1.7.0", "junk"} {
+		if rec = do(h, "POST", "/api/update/install", `{"version":"`+v+`"}`, js); rec.Code != 409 {
+			t.Fatalf("rollback to %s must be refused: %d %s", v, rec.Code, rec.Body)
+		}
+	}
+	if rec = do(h, "POST", "/api/update/install", `{"version":"1.5.0"}`, js); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"version":"1.5.0"`) {
+		t.Fatalf("rollback to 1.5.0: %d %s", rec.Code, rec.Body)
+	}
+	// file route: rollback=1 is required for an older installer, and the floor still applies
+	up := func(name, q string) int {
+		req := httptest.NewRequest("POST", "http://"+listenAddr+"/api/update/upload?name="+name+q, strings.NewReader(string(exe)))
+		req.Header.Set("Content-Type", "application/octet-stream")
+		r := httptest.NewRecorder()
+		h.ServeHTTP(r, req)
+		return r.Code
+	}
+	if c := up("HookahPOS_Setup_1.5.0_x64.exe", ""); c != 400 {
+		t.Fatalf("older installer without rollback flag: %d", c)
+	}
+	if c := up("HookahPOS_Setup_1.5.0_x64.exe", "&rollback=1"); c != 200 {
+		t.Fatalf("older installer with rollback flag: %d", c)
+	}
+	if c := up("HookahPOS_Setup_1.4.1_x64.exe", "&rollback=1"); c != 400 {
+		t.Fatalf("below the floor: %d", c)
+	}
+	if c := up("HookahPOS_Setup_1.7.0_x64.exe", "&rollback=1"); c != 400 {
+		t.Fatalf("newer installer as rollback: %d", c)
+	}
+}

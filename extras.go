@@ -212,6 +212,7 @@ func (a *app) extraRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/config/backup-dir", a.backupDirHandler)
 	mux.HandleFunc("/api/mobile", a.mobileSettingsHandler)
 	mux.HandleFunc("/api/update/check", a.updateCheckHandler)
+	mux.HandleFunc("/api/update/releases", a.updateReleasesHandler)
 	mux.HandleFunc("/api/update/install", a.updateInstallHandler)
 	mux.HandleFunc("/api/update/upload", a.updateUploadHandler)
 	mux.HandleFunc("/api/telegram", a.telegramSettingsHandler)
@@ -549,26 +550,79 @@ var releaseAPI = "https://api.github.com/repos/" + updateRepo + "/releases/lates
 
 var updateClient = &http.Client{Timeout: 30 * time.Second}
 
-func fetchLatestRelease() (*ghRelease, error) {
-	req, _ := http.NewRequest(http.MethodGet, releaseAPI, nil)
+func ghGet(url string, v any) error {
+	req, _ := http.NewRequest(http.MethodGet, url, nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "HookahPOS/"+version)
 	resp, err := updateClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("нет связи с GitHub: %w", err)
+		return fmt.Errorf("нет связи с GitHub: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, errors.New("релизов не найдено (репозиторий закрытый или релиз ещё не создан)")
+		return errors.New("релизов не найдено (репозиторий закрытый или релиз ещё не создан)")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub ответил %d", resp.StatusCode)
+		return fmt.Errorf("GitHub ответил %d", resp.StatusCode)
 	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(v)
+}
+
+func fetchLatestRelease() (*ghRelease, error) {
 	var rel ghRelease
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&rel); err != nil {
+	if err := ghGet(releaseAPI, &rel); err != nil {
 		return nil, err
 	}
 	return &rel, nil
+}
+
+// releasesAPI lists recent releases (newest first); a variable so tests can point it to a local server.
+var releasesAPI = "https://api.github.com/repos/" + updateRepo + "/releases?per_page=30"
+
+// minRollbackVersion is the oldest version the program may be rolled back to: earlier ones have no
+// license check, so going back to them would switch the license off.
+const minRollbackVersion = "1.5.0"
+
+// rollbackAllowed: v is older than the running version, and not older than minRollbackVersion.
+func rollbackAllowed(v string) bool {
+	return versionNewer(version, v) && !versionNewer(minRollbackVersion, v)
+}
+
+func setupAsset(rel *ghRelease) (setup, sums *ghAsset) {
+	for i := range rel.Assets {
+		n := rel.Assets[i].Name
+		if setupNameRe.MatchString(n) {
+			setup = &rel.Assets[i]
+		} else if n == "SHA256SUMS.txt" {
+			sums = &rel.Assets[i]
+		}
+	}
+	return
+}
+
+// updateReleasesHandler lists the older versions the program can be rolled back to.
+func (a *app) updateReleasesHandler(w http.ResponseWriter, r *http.Request) {
+	out := map[string]any{"current": version, "min": minRollbackVersion}
+	var rels []ghRelease
+	if err := ghGet(releasesAPI, &rels); err != nil {
+		out["error"] = err.Error()
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
+	list := []map[string]any{}
+	for i := range rels {
+		v := strings.TrimPrefix(rels[i].Tag, "v")
+		if setup, _ := setupAsset(&rels[i]); setup == nil || !rollbackAllowed(v) {
+			continue
+		}
+		notes := rels[i].Body
+		if len(notes) > 600 {
+			notes = notes[:600]
+		}
+		list = append(list, map[string]any{"version": v, "notes": notes})
+	}
+	out["versions"] = list
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *app) updateCheckHandler(w http.ResponseWriter, r *http.Request) {
@@ -609,29 +663,49 @@ func download(url string, limit int64) ([]byte, error) {
 }
 
 func (a *app) updateInstallHandler(w http.ResponseWriter, r *http.Request) {
-	if !readJSONBody(w, r, &struct{}{}) {
+	var req struct {
+		Version string `json:"version"` // empty: update to the latest; set: roll back to that older version
+	}
+	if !readJSONBody(w, r, &req) {
 		return
 	}
 	fail := func(status int, msg string) { writeJSON(w, status, map[string]any{"ok": false, "error": msg}) }
-	rel, err := fetchLatestRelease()
-	if err != nil {
-		fail(http.StatusBadGateway, err.Error())
-		return
-	}
-	latest := strings.TrimPrefix(rel.Tag, "v")
-	if !versionNewer(latest, version) {
-		fail(http.StatusConflict, "Уже установлена последняя версия ("+version+")")
-		return
-	}
-	var setup, sums *ghAsset
-	for i := range rel.Assets {
-		n := rel.Assets[i].Name
-		if setupNameRe.MatchString(n) {
-			setup = &rel.Assets[i]
-		} else if n == "SHA256SUMS.txt" {
-			sums = &rel.Assets[i]
+	rollback := strings.TrimSpace(req.Version) != ""
+	var rel *ghRelease
+	var target string
+	if rollback {
+		target = strings.TrimPrefix(strings.TrimSpace(req.Version), "v")
+		if !rollbackAllowed(target) {
+			fail(http.StatusConflict, "Откат на версию "+target+" невозможен (разрешены версии от "+minRollbackVersion+" и старее текущей "+version+")")
+			return
+		}
+		var rels []ghRelease
+		if err := ghGet(releasesAPI, &rels); err != nil {
+			fail(http.StatusBadGateway, err.Error())
+			return
+		}
+		for i := range rels {
+			if strings.TrimPrefix(rels[i].Tag, "v") == target {
+				rel = &rels[i]
+			}
+		}
+		if rel == nil {
+			fail(http.StatusBadGateway, "Версия "+target+" не найдена на GitHub")
+			return
+		}
+	} else {
+		var err error
+		if rel, err = fetchLatestRelease(); err != nil {
+			fail(http.StatusBadGateway, err.Error())
+			return
+		}
+		target = strings.TrimPrefix(rel.Tag, "v")
+		if !versionNewer(target, version) {
+			fail(http.StatusConflict, "Уже установлена последняя версия ("+version+")")
+			return
 		}
 	}
+	setup, sums := setupAsset(rel)
 	if setup == nil {
 		fail(http.StatusBadGateway, "В релизе нет файла установщика")
 		return
@@ -647,11 +721,11 @@ func (a *app) updateInstallHandler(w http.ResponseWriter, r *http.Request) {
 			sumText = string(b)
 		}
 	}
-	if err := a.launchInstaller(setup.Name, exe, sumText); err != nil {
+	if err := a.launchInstaller(setup.Name, exe, sumText, rollback); err != nil {
 		fail(http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": latest})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": target})
 	a.scheduleQuit()
 }
 
@@ -710,7 +784,7 @@ func (a *app) updateUploadHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		data = exe
 	}
-	if err := a.launchInstaller(name, data, sumText); err != nil {
+	if err := a.launchInstaller(name, data, sumText, r.URL.Query().Get("rollback") == "1"); err != nil {
 		fail(http.StatusBadRequest, err.Error())
 		return
 	}
@@ -720,12 +794,16 @@ func (a *app) updateUploadHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // launchInstaller validates the installer, stores it in a temporary folder and starts it.
-func (a *app) launchInstaller(name string, exe []byte, sums string) error {
+func (a *app) launchInstaller(name string, exe []byte, sums string, rollback bool) error {
 	m := setupNameRe.FindStringSubmatch(name)
 	if m == nil {
 		return errors.New("Это не установщик HookahPOS: имя файла должно быть HookahPOS_Setup_1.2.3_x64.exe")
 	}
-	if !versionNewer(m[1], version) {
+	if rollback {
+		if !rollbackAllowed(m[1]) {
+			return fmt.Errorf("Откат на версию %s невозможен: можно выбрать версию от %s и старее текущей (%s)", m[1], minRollbackVersion, version)
+		}
+	} else if !versionNewer(m[1], version) {
 		return fmt.Errorf("Установлена версия %s — файл %s не новее. Обновление не нужно", version, m[1])
 	}
 	if len(exe) < 1<<20 || !bytes.HasPrefix(exe, []byte("MZ")) {

@@ -25,6 +25,12 @@ func init() {
 		if b := os.Getenv("HOOKAHPOS_TELEGRAM_BASE"); b != "" {
 			telegramBase = strings.TrimRight(b, "/")
 		}
+		// test-only: a fake GitHub for the update / rollback screens
+		if b := os.Getenv("HOOKAHPOS_GITHUB_BASE"); b != "" {
+			b = strings.TrimRight(b, "/")
+			releaseAPI = b + "/latest"
+			releasesAPI = b + "/all"
+		}
 	}
 }
 
