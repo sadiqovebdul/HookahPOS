@@ -31,7 +31,7 @@ export function bundleStock(p) {
   for (const part of bundleParts(p)) {
     const c = db.products.find((x) => x.id === part.productId);
     if (!c || c.active === false || isBundle(c)) return 0;
-    n = Math.min(n, Math.floor((Number(c.stock) || 0) / part.qty));
+    n = Math.min(n, Math.max(0, Math.floor((Number(c.stock) || 0) / part.qty)));
   }
   return Number.isFinite(n) ? n : 0;
 }
@@ -236,6 +236,11 @@ export function createSale(input) {
   const debt = cashDue - cashApplied;
   if (debt > 0 && !input.customerId) return { error: "need_customer" };
   if (input.customerId && !get("customers", input.customerId)) return { error: "bad_customer" };
+  if (debt > 0) {
+    const limit = cents(get("customers", input.customerId)?.debtLimit);
+    const owed = cents(debtOf(input.customerId));
+    if (limit > 0 && owed + debt > limit) return { error: "debt_limit", limit: limit / 100, owed: owed / 100, add: debt / 100 };
+  }
 
   const payments = [];
   if (cashApplied > 0) payments.push({ method: "cash", amountAzn: cashApplied / 100 });
@@ -269,7 +274,7 @@ export function createSale(input) {
   };
   for (const [id, qty] of need) {
     const p = get("products", id);
-    p.stock = Math.max(0, (Number(p.stock) || 0) - qty);
+    p.stock = (Number(p.stock) || 0) - qty; // may go negative when overselling is allowed, so void/return restores the exact amount
     put("products", p);
   }
   put("sales", sale);
@@ -558,6 +563,8 @@ export function periodReport(from, to) {
   const costs = db.costs.filter((c) => inRange(c.date));
   const byDay = new Map();
   const byHour = new Array(24).fill(0);
+  const byWeekday = new Array(7).fill(0); // Monday = 0
+  const weekdayDays = Array.from({ length: 7 }, () => new Set());
   const byMethod = { cash: 0, card: 0, transfer: 0, debt: 0 };
   const byCategory = new Map();
   const byProduct = new Map();
@@ -579,6 +586,7 @@ export function periodReport(from, to) {
     d.revenue += tot;
     d.count++;
     byHour[new Date(s.date).getHours()] += tot;
+    { const wd = (new Date(s.date).getDay() + 6) % 7; byWeekday[wd] += tot; weekdayDays[wd].add(k); }
     for (const p of salePayments(s)) byMethod[p.method] = (byMethod[p.method] || 0) + cents(p.amountAzn);
     byMethod.debt += cents(s.debtAzn);
     const ratio = cents(s.grossAzn) ? tot / cents(s.grossAzn) : 1; // spread the receipt discount over its lines
@@ -661,6 +669,8 @@ export function periodReport(from, to) {
     writeoffCost: writeoffCost / 100, profitAfterCosts: (profit - spent - writeoffCost) / 100,
     byDay: new Map(Array.from(byDay).sort().map(([k, v]) => [k, { revenue: v.revenue / 100, profit: v.profit / 100, count: v.count }])),
     byHour: byHour.map((x) => x / 100),
+    byWeekday: byWeekday.map((x) => x / 100),
+    weekdayDays: weekdayDays.map((x) => x.size),
     byMethod: Object.fromEntries(Object.entries(byMethod).map(([k, v]) => [k, v / 100])),
     byCategory: Array.from(byCategory, ([name, v]) => ({ name, qty: v.qty, revenue: v.revenue / 100, profit: v.profit / 100 })).sort((a, b) => b.revenue - a.revenue),
     byProduct: Array.from(byProduct.values()).map((v) => ({ ...v, revenue: v.revenue / 100, profit: v.profit / 100 })).sort((a, b) => b.revenue - a.revenue),
@@ -802,4 +812,60 @@ export function assortment(from, to) {
   rows.sort((a, b) => b.profit - a.profit || b.qty - a.qty);
   const count = (f) => rows.filter((r) => r.flags.includes(f)).length;
   return { rows, span, counts: { out: count("out"), soon: count("soon"), dead: count("dead"), over: count("over"), lowmargin: count("lowmargin") } };
+}
+
+/* ---------------- messaging helpers ---------------- */
+/** Phone → digits for wa.me (Azerbaijan by default: 055… / 55… / +994…). Returns "" when it does not look like a number. */
+export function waPhone(phone, cc = "994") {
+  let d = String(phone || "").replace(/\D+/g, "");
+  if (!d) return "";
+  if (d.startsWith("00")) d = d.slice(2);
+  else if (d.startsWith("0")) d = cc + d.slice(1);
+  else if (d.length <= 9) d = cc + d;
+  return d.length >= 10 && d.length <= 15 ? d : "";
+}
+/** wa.me link with a ready text (to a number, or to nobody when the number is unknown). */
+export function waLink(phone, text) {
+  return "https://wa.me/" + waPhone(phone) + "?text=" + encodeURIComponent(text);
+}
+
+/* ---------------- day summary / comparison ---------------- */
+/** Figures for the cash-screen strip: today's revenue, checks, profit and the cash that should be in the drawer. */
+export function daySummary(now = new Date()) {
+  const from = new Date(now); from.setHours(0, 0, 0, 0);
+  const to = new Date(from); to.setDate(to.getDate() + 1);
+  const r = periodReport(from, to);
+  const sh = currentShift();
+  return { revenue: r.net, count: r.count, profit: r.profit, avgCheck: r.avgCheck, debt: r.debt, expectedCash: sh ? shiftStats(sh).expectedCash : null, shiftOpen: !!sh };
+}
+/** The period right before [from, to) of the same length. */
+export function previousPeriod(from, to) {
+  const len = to.getTime() - from.getTime();
+  const pf = new Date(from.getTime() - len);
+  // keep local midnights when the period is a whole number of days (DST safe)
+  const days = Math.round(len / 86400000);
+  if (Math.abs(len - days * 86400000) <= 3600000) { const x = new Date(from); x.setDate(x.getDate() - days); return [x, new Date(from)]; }
+  return [pf, new Date(from)];
+}
+/** Percent change; null when there is nothing to compare with. */
+export function pctChange(now, before) {
+  if (!(Math.abs(before) > 1e-9)) return null;
+  return ((now - before) / Math.abs(before)) * 100;
+}
+
+/* ---------------- scheduled day summary / long shift ---------------- */
+/** Is it time to send the daily summary? `last` = day key of the last send. Time is "HH:MM" (local). */
+export function dailySummaryDue(settings, now, last) {
+  if (!settings.dailySummaryOn) return false;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(settings.dailySummaryTime || ""));
+  if (!m) return false;
+  const hh = Number(m[1]), mm = Number(m[2]);
+  if (hh > 23 || mm > 59) return false;
+  if (last === dayKey(now)) return false;
+  return now.getHours() * 60 + now.getMinutes() >= hh * 60 + mm;
+}
+/** Hours the shift has been open (0 when closed). */
+export function shiftOpenHours(shift, now = new Date()) {
+  if (!shift || shift.closedAt) return 0;
+  return Math.max(0, (now.getTime() - new Date(shift.openedAt).getTime()) / 3600000);
 }

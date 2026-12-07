@@ -5,7 +5,7 @@ import { head, on } from "../ui.js";
 import { register, rerender } from "../router.js";
 import { periodSummaryText, shareReport } from "../reporttext.js";
 import { iconSend, iconChat } from "../icons.js";
-import { periodReport, stockValue, deadStock, debtMap, assortment, isBundle } from "../domain.js";
+import { previousPeriod, pctChange, periodReport, stockValue, deadStock, debtMap, assortment, isBundle } from "../domain.js";
 
 const st = { range: "7d", from: dayKey(), to: dayKey(), tab: "overview", afilter: "all", alimit: 60 };
 
@@ -86,6 +86,15 @@ function overviewView() {
   let debtTotal = 0;
   for (const v of dm.values()) debtTotal += cents(v);
   const hourMax = Math.max(1, ...rep.byHour);
+  const cmpHtml = st.range === "all" ? "" : (() => {
+    const [pf, pt] = previousPeriod(from, to);
+    const prev = periodReport(pf, pt);
+    const row = (label, a, b, fmt) => { const ch = pctChange(a, b); return `<tr><td>${esc(label)}</td><td class="num"><b>${fmt(a)}</b></td><td class="num">${fmt(b)}</td><td class="num">${ch === null ? "—" : `<span class="pill ${ch >= 0 ? "green" : "red"}">${ch >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(ch), 1)}%</span>`}</td></tr>`; };
+    return `<section class="panel pad"><h3 style="margin:0 0 4px">${esc(t("Сравнение с прошлым периодом"))}</h3><div class="muted" style="font-size:12px;margin-bottom:8px">${esc(t("Прошлый период"))}: ${esc(fmtDate(pf))} — ${esc(fmtDate(new Date(pt.getTime() - 1)))}</div><div class="tablewrap"><table><thead><tr><th></th><th class="num">${esc(t("Сейчас"))}</th><th class="num">${esc(t("Раньше"))}</th><th class="num">Δ</th></tr></thead><tbody>${row(t("Выручка (чистая)"), rep.net, prev.net, money)}${row(t("Валовая прибыль"), rep.profit, prev.profit, money)}${row(t("Чеков"), rep.count, prev.count, (v) => String(v))}${row(t("Средний чек"), rep.avgCheck, prev.avgCheck, money)}</tbody></table></div></section>`;
+  })();
+  const wdNames = [t("Пн"), t("Вт"), t("Ср"), t("Чт"), t("Пт"), t("Сб"), t("Вс")];
+  const wdItems = rep.byWeekday.map((v, i) => ({ label: wdNames[i], value: rep.weekdayDays[i] ? v / rep.weekdayDays[i] : 0 }));
+  const wdHtml = `<section class="panel pad"><h3 style="margin:0 0 8px">${esc(t("По дням недели (в среднем за день)"))}</h3>${rep.count ? barChart(wdItems, { height: 170 }) : `<div class="empty">—</div>`}<div class="muted" style="font-size:12px;margin-top:6px">${esc(t("Средняя выручка в этот день недели за выбранный период"))}</div></section>`;
   const catTotal = sum(rep.byCategory, (c) => c.revenue) || 1;
   // ABC: A = products making the first 80% of revenue, B = next 15%, C = rest
   let acc = 0;
@@ -103,6 +112,7 @@ ${toolbarHtml()}
 <div class="grid cols2"><section class="panel pad"><h3 style="margin:0 0 8px">${esc(t("Выручка и прибыль по дням"))}</h3>${dayItems.length ? barChart(dayItems, { alt: true }) : `<div class="empty">${esc(t("Слишком длинный период для графика по дням"))}</div>`}<div class="legend"><span><i></i>${esc(t("Выручка"))}</span><span><i class="alt"></i>${esc(t("Прибыль"))}</span></div></section>
 <section class="panel pad"><h3 style="margin:0 0 8px">${esc(t("Когда покупают (выручка по часам)"))}</h3><div class="heat">${rep.byHour.map((v, h) => `<div style="--p:${v ? Math.round(15 + 85 * (v / hourMax)) : 6}%" title="${h}:00 — ${fmtNum(v)}">${h}</div>`).join("")}</div><div class="muted" style="font-size:12px;margin-top:8px">${esc(t("Тёмнее — больше выручки. Подойдёт, чтобы планировать смены."))}</div>
 <h3 style="margin:16px 0 8px">${esc(t("Способы оплаты"))}</h3>${[["cash", t("Наличные")], ["card", t("Карта")], ["transfer", t("Перевод")], ["debt", t("В долг")]].map(([k, l]) => `<div class="kv"><span>${esc(l)}</span><span style="display:flex;align-items:center;gap:10px"><span style="width:110px">${bar(M[k], methodTotal)}</span><b>${money(M[k])}</b></span></div>`).join("")}</section></div>
+<div class="grid cols2" style="margin-top:14px">${cmpHtml}${wdHtml}</div>
 <div class="grid cols2" style="margin-top:14px"><section class="panel"><div class="pad"><h3 style="margin:0">${esc(t("По категориям"))}</h3></div><div class="tablewrap"><table><thead><tr><th>${esc(t("Категория"))}</th><th class="num">${esc(t("Шт"))}</th><th class="num">${esc(t("Выручка"))}</th><th class="num">${esc(t("Прибыль"))}</th><th>${esc(t("Доля"))}</th></tr></thead><tbody>${rep.byCategory.length ? rep.byCategory.map((c) => `<tr><td>${esc(t(c.name))}</td><td class="num">${c.qty}</td><td class="num">${money(c.revenue)}</td><td class="num">${money(c.profit)}</td><td style="min-width:90px">${bar(c.revenue, catTotal)}</td></tr>`).join("") : `<tr><td colspan="5" class="empty">${esc(t("Нет продаж за период"))}</td></tr>`}</tbody></table></div></section>
 <section class="panel"><div class="pad"><h3 style="margin:0">${esc(t("Топ товаров"))}</h3></div><div class="tablewrap"><table><thead><tr><th>${esc(t("Товар"))}</th><th class="num">${esc(t("Шт"))}</th><th class="num">${esc(t("Выручка"))}</th><th class="num">${esc(t("Прибыль"))}</th><th>ABC</th></tr></thead><tbody>${abc.length ? abc.slice(0, 15).map((p) => `<tr><td>${esc(p.name)}</td><td class="num">${p.qty}</td><td class="num">${money(p.revenue)}</td><td class="num">${money(p.profit)}</td><td><span class="pill ${p.cls === "A" ? "green" : p.cls === "B" ? "amber" : ""}">${p.cls}</span></td></tr>`).join("") : `<tr><td colspan="5" class="empty">${esc(t("Нет продаж за период"))}</td></tr>`}</tbody></table></div>${abc.length ? `<div class="pad muted" style="font-size:12px">${esc(t("ABC: A ({a} товаров) дают 80% выручки — их нельзя допускать к нулю; C ({c}) — «хвост», его можно сократить.", { a: counts.A, c: counts.C }))}</div>` : ""}</section></div>
 <div class="grid cols2" style="margin-top:14px"><section class="panel pad"><h3 style="margin-top:0">${esc(t("Склад сейчас"))}</h3><div class="kv"><span>${esc(t("Единиц на складе"))}</span><b>${sv.units}</b></div><div class="kv"><span>${esc(t("По закупочным ценам"))}</span><b>${money(sv.cost)}</b></div><div class="kv"><span>${esc(t("По розничным ценам"))}</span><b>${money(sv.retail)}</b></div><div class="kv"><span>${esc(t("Потенциальная наценка"))}</span><b>${money(sv.retail - sv.cost)}</b></div><div class="kv"><span>${esc(t("Долги клиентов"))}</span><b style="color:var(--red)">${money(debtTotal / 100)}</b></div></section>

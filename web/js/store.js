@@ -18,6 +18,7 @@ export function defaultSettings() {
     defaultCurrency: "AZN",
     defaultPaymentMethod: "cash",
     showLowStockAlert: true,
+    showDaySummary: true,
     lowStockThreshold: 3,
     storeName: "Hookah POS",
     storeAddress: "",

@@ -3,7 +3,7 @@ import { esc, uid, num, norm, toCsv, download, cents } from "../util.js";
 import { t, money, fmtNum, fmtDateTime } from "../i18n.js";
 import { modal, toast, confirmBox, head, on } from "../ui.js";
 import { register, rerender } from "../router.js";
-import { debtMap, payDebt, currentShift, salePayments } from "../domain.js";
+import { waLink, waPhone, debtMap, payDebt, currentShift, salePayments } from "../domain.js";
 import { requireAdmin, audit, userName, mine } from "../auth.js";
 
 const st = { q: "", onlyDebt: false };
@@ -13,13 +13,15 @@ export async function customerDialog(c) {
   const x = c || { id: uid() };
   const r = await modal({
     title: isNew ? t("Новый клиент") : t("Клиент: {n}", { n: x.name }),
-    body: `<div class="formgrid"><div class="field wide"><label>${esc(t("Имя"))} *</label><input id="cName" value="${esc(x.name || "")}" maxlength="80"></div><div class="field"><label>${esc(t("Телефон"))}</label><input id="cPhone" value="${esc(x.phone || "")}" maxlength="30"></div><div class="field"><label>${esc(t("Личная скидка, %"))}</label><input id="cDisc" inputmode="decimal" value="${x.discountPct || ""}" placeholder="0"><span class="hint">${esc(t("Подставляется на кассе при выборе клиента"))}</span></div><div class="field wide"><label>${esc(t("Заметка"))}</label><input id="cNote" value="${esc(x.note || "")}" maxlength="200"></div></div>`,
+    body: `<div class="formgrid"><div class="field wide"><label>${esc(t("Имя"))} *</label><input id="cName" value="${esc(x.name || "")}" maxlength="80"></div><div class="field"><label>${esc(t("Телефон"))}</label><input id="cPhone" value="${esc(x.phone || "")}" maxlength="30"></div><div class="field"><label>${esc(t("Личная скидка, %"))}</label><input id="cDisc" inputmode="decimal" value="${x.discountPct || ""}" placeholder="0"><span class="hint">${esc(t("Подставляется на кассе при выборе клиента"))}</span></div><div class="field"><label>${esc(t("Лимит долга, AZN"))}</label><input id="cLimit" inputmode="decimal" value="${x.debtLimit || ""}" placeholder="${esc(t("без лимита"))}"><span class="hint">${esc(t("Касса не даст продать в долг сверх этой суммы"))}</span></div><div class="field wide"><label>${esc(t("Заметка"))}</label><input id="cNote" value="${esc(x.note || "")}" maxlength="200"></div></div>`,
     onOk: (box) => {
       const name = box.querySelector("#cName").value.trim();
       const disc = num(box.querySelector("#cDisc").value || 0);
+      const limit = num(box.querySelector("#cLimit").value || 0);
       if (!name) return toast(t("Укажите имя"), "bad"), false;
+      if (!(limit >= 0)) return toast(t("Лимит долга не может быть отрицательным"), "bad"), false;
       if (!(disc >= 0 && disc <= 100)) return toast(t("Скидка от 0 до 100%"), "bad"), false;
-      Object.assign(x, { name, phone: box.querySelector("#cPhone").value.trim(), note: box.querySelector("#cNote").value.trim(), discountPct: disc });
+      Object.assign(x, { name, phone: box.querySelector("#cPhone").value.trim(), note: box.querySelector("#cNote").value.trim(), discountPct: disc, debtLimit: limit });
       put("customers", x);
       toast(t("Клиент сохранён"));
       return x;
@@ -75,7 +77,7 @@ function render() {
   return `${head(t("Клиенты и долги"), t("Постоянные покупатели, скидки и долги"), `<button class="primary" data-act="new">＋ ${esc(t("Новый клиент"))}</button><button data-act="export">⇩ ${esc(t("Экспорт CSV"))}</button>`)}
 <div class="stats"><div class="panel stat"><div class="label">${esc(t("Клиентов"))}</div><div class="value">${db.customers.length}</div></div><div class="panel stat"><div class="label">${esc(t("Должны магазину"))}</div><div class="value" style="color:${totalDebt ? "var(--red)" : "inherit"}">${money(totalDebt / 100)}</div><div class="hint">${debtors} ${esc(t("должн."))}</div></div></div>
 <div class="toolbar"><input id="cq" class="searchbox" placeholder="${esc(t("Поиск по имени или телефону…"))}" value="${esc(st.q)}"><label class="checkrow"><input type="checkbox" id="cdebt" ${st.onlyDebt ? "checked" : ""}>${esc(t("Только с долгом"))}</label></div>
-<div class="panel tablewrap"><table><thead><tr><th>${esc(t("Клиент"))}</th><th>${esc(t("Телефон"))}</th><th class="num">${esc(t("Скидка"))}</th><th class="num">${esc(t("Покупок на"))}</th><th>${esc(t("Последняя покупка"))}</th><th class="num">${esc(t("Долг"))}</th><th></th></tr></thead><tbody>${list.length ? list.map((c) => { const d = dm.get(c.id) || 0; return `<tr><td><b>${esc(c.name)}</b>${c.note ? `<div class="muted" style="font-size:11px">${esc(c.note)}</div>` : ""}</td><td>${esc(c.phone || "—")}</td><td class="num">${c.discountPct ? c.discountPct + "%" : "—"}</td><td class="num">${money((spent.get(c.id) || 0) / 100)}</td><td>${last.get(c.id) ? esc(fmtDateTime(last.get(c.id))) : "—"}</td><td class="num">${d ? `<span class="pill red">${money(d)}</span>` : `<span class="pill green">0</span>`}</td><td><div class="actions">${d ? `<button class="small success" data-pay="${c.id}">${esc(t("Принять оплату"))}</button>` : ""}<button class="small" data-hist="${c.id}">${esc(t("История"))}</button><button class="small" data-edit="${c.id}">${esc(t("Изменить"))}</button><button class="small danger" data-del="${c.id}">×</button></div></td></tr>`; }).join("") : `<tr><td colspan="7" class="empty">${esc(t("Клиентов пока нет"))}</td></tr>`}</tbody></table></div>`;
+<div class="panel tablewrap"><table><thead><tr><th>${esc(t("Клиент"))}</th><th>${esc(t("Телефон"))}</th><th class="num">${esc(t("Скидка"))}</th><th class="num">${esc(t("Покупок на"))}</th><th>${esc(t("Последняя покупка"))}</th><th class="num">${esc(t("Долг"))}</th><th></th></tr></thead><tbody>${list.length ? list.map((c) => { const d = dm.get(c.id) || 0; return `<tr><td><b>${esc(c.name)}</b>${c.note ? `<div class="muted" style="font-size:11px">${esc(c.note)}</div>` : ""}</td><td>${esc(c.phone || "—")}</td><td class="num">${c.discountPct ? c.discountPct + "%" : "—"}</td><td class="num">${money((spent.get(c.id) || 0) / 100)}</td><td>${last.get(c.id) ? esc(fmtDateTime(last.get(c.id))) : "—"}</td><td class="num">${d ? `<span class="pill red">${money(d)}</span>` : `<span class="pill green">0</span>`}</td><td><div class="actions">${d ? `<button class="small success" data-pay="${c.id}">${esc(t("Принять оплату"))}</button><button class="small" data-remind="${c.id}">${esc(t("Напомнить"))}</button>` : ""}<button class="small" data-hist="${c.id}">${esc(t("История"))}</button><button class="small" data-edit="${c.id}">${esc(t("Изменить"))}</button><button class="small danger" data-del="${c.id}">×</button></div></td></tr>`; }).join("") : `<tr><td colspan="7" class="empty">${esc(t("Клиентов пока нет"))}</td></tr>`}</tbody></table></div>`;
 }
 
 function mount(root) {
@@ -84,6 +86,15 @@ function mount(root) {
     else if (el.dataset.act === "export") { const dm = debtMap(); download("HookahPOS_customers.csv", toCsv([[t("Клиент"), t("Телефон"), t("Скидка"), t("Долг")], ...db.customers.map((c) => [c.name, c.phone || "", c.discountPct || 0, dm.get(c.id) || 0])]), "text/csv;charset=utf-8"); }
   });
   on(root, "click", "[data-edit]", async (el) => { await customerDialog(get("customers", el.dataset.edit)); rerender(); });
+  on(root, "click", "[data-remind]", (el) => {
+    const c = get("customers", el.dataset.remind);
+    const d = debtMap().get(c.id) || 0;
+    if (!c || d <= 0) return;
+    const text = t("Здравствуйте, {n}! Напоминаем: ваш долг в «{s}» составляет {a}.", { n: c.name, s: db.settings.storeName || "", a: money(d) }) + (db.settings.storePhone ? " " + t("Телефон") + ": " + db.settings.storePhone + "." : "") + " " + t("Спасибо!");
+    if (!waPhone(c.phone)) toast(t("У клиента нет телефона — выберите контакт в WhatsApp вручную"));
+    window.open(waLink(c.phone, text), "_blank", "noopener");
+    audit("debt_reminder", c.name);
+  });
   on(root, "click", "[data-pay]", async (el) => { await payDialog(get("customers", el.dataset.pay)); rerender(); });
   on(root, "click", "[data-hist]", (el) => historyDialog(get("customers", el.dataset.hist)));
   on(root, "click", "[data-del]", async (el) => {

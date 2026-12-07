@@ -221,6 +221,7 @@ func (a *app) extraRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update/releases", a.updateReleasesHandler)
 	mux.HandleFunc("/api/update/install", a.updateInstallHandler)
 	mux.HandleFunc("/api/update/upload", a.updateUploadHandler)
+	mux.HandleFunc("/api/selfcheck", a.selfCheckHandler)
 	mux.HandleFunc("/api/telegram", a.telegramSettingsHandler)
 	mux.HandleFunc("/api/telegram/detect", a.telegramDetectHandler)
 	mux.HandleFunc("/api/telegram/send", a.telegramSendHandler)

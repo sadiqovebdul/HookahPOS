@@ -4,7 +4,7 @@ import { $, $$, esc, uid, num, int, r2, cents, norm, parseCsv, toCsv, download, 
 import { t, money, fmtNum, fmtDateTime, fmtDate } from "../i18n.js";
 import { modal, toast, confirmBox, head, tabs, on, pill } from "../ui.js";
 import { register, rerender, onNavigate } from "../router.js";
-import { activeProducts, stockItems, isBundle, findByCode, lowStock, minOf, receiveGoods, receiptDocs, cancelReceipt, applyInventory, movements, reorderList, WRITEOFF_REASONS, productHasHistory, adjustStock } from "../domain.js";
+import { waLink, waPhone, activeProducts, stockItems, isBundle, findByCode, lowStock, minOf, receiveGoods, receiptDocs, cancelReceipt, applyInventory, movements, reorderList, WRITEOFF_REASONS, productHasHistory, adjustStock } from "../domain.js";
 import { requireAdmin, requireManager, audit, userName, isCashier } from "../auth.js";
 import { productDialog, adjustDialog, labelDialog, deleteProduct } from "./productform.js";
 import { orderText, printOrder } from "../print.js";
@@ -266,7 +266,7 @@ function orderTab() {
   }
   return Array.from(groups, ([sid, list]) => {
     const sup = sid ? get("suppliers", sid) : null;
-    return `<section class="panel" style="margin-bottom:14px"><div class="pad" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">${esc(sup ? sup.name : t("Без поставщика"))} <span class="badge soft">${list.length}</span></h3><div class="actions"><button class="small" data-ocopy="${sid}">⧉ ${esc(t("Копировать"))}</button><button class="small" data-oprint="${sid}">🖨 ${esc(t("Печать"))}</button><button class="small success" data-oreceive="${sid}">📥 ${esc(t("Создать приёмку"))}</button></div></div><div class="tablewrap"><table><thead><tr><th>${esc(t("Товар"))}</th><th class="num">${esc(t("Остаток"))}</th><th class="num">${esc(t("Минимум"))}</th><th>${esc(t("Заказать"))}</th></tr></thead><tbody>${list.map((r) => `<tr><td><b>${esc(r.product.name)}</b></td><td class="num">${r.product.stock}</td><td class="num">${minOf(r.product)}</td><td><input class="cell" data-oq="${r.product.id}" value="${st.orderQty.get(r.product.id) ?? r.qty}" style="width:70px"></td></tr>`).join("")}</tbody></table></div></section>`;
+    return `<section class="panel" style="margin-bottom:14px"><div class="pad" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">${esc(sup ? sup.name : t("Без поставщика"))} <span class="badge soft">${list.length}</span></h3><div class="actions"><button class="small" data-ocopy="${sid}">⧉ ${esc(t("Копировать"))}</button><button class="small" data-oprint="${sid}">🖨 ${esc(t("Печать"))}</button><button class="small" data-owa="${sid}">${esc(t("WhatsApp"))}</button><button class="small" data-otg="${sid}">${esc(t("Telegram"))}</button><button class="small" data-ocsv="${sid}">⇩ CSV</button><button class="small success" data-oreceive="${sid}">📥 ${esc(t("Создать приёмку"))}</button></div></div><div class="tablewrap"><table><thead><tr><th>${esc(t("Товар"))}</th><th class="num">${esc(t("Остаток"))}</th><th class="num">${esc(t("Минимум"))}</th><th>${esc(t("Заказать"))}</th></tr></thead><tbody>${list.map((r) => `<tr><td><b>${esc(r.product.name)}</b></td><td class="num">${r.product.stock}</td><td class="num">${minOf(r.product)}</td><td><input class="cell" data-oq="${r.product.id}" value="${st.orderQty.get(r.product.id) ?? r.qty}" style="width:70px"></td></tr>`).join("")}</tbody></table></div></section>`;
   }).join("");
 }
 function orderRows(sid) {
@@ -490,6 +490,9 @@ function mount(root) {
   // order
   on(root, "input", "[data-oq]", (el) => st.orderQty.set(el.dataset.oq, el.value));
   on(root, "click", "[data-ocopy]", async (el) => { const sid = el.dataset.ocopy; const rows = orderRows(sid); try { await navigator.clipboard.writeText(orderText(sid ? get("suppliers", sid)?.name : "", rows)); toast(t("Скопировано — вставьте в WhatsApp или почту")); } catch { toast(t("Не удалось скопировать"), "bad"); } });
+  on(root, "click", "[data-owa]", (el) => { const sid = el.dataset.owa; const sup = sid ? get("suppliers", sid) : null; const link = waLink(sup?.phone || "", orderText(sup?.name || "", orderRows(sid))); window.open(link, "_blank", "noopener"); if (sup && !waPhone(sup.phone)) toast(t("У поставщика нет телефона — выберите контакт в WhatsApp вручную")); });
+  on(root, "click", "[data-otg]", (el) => { const sid = el.dataset.otg; const sup = sid ? get("suppliers", sid) : null; window.open("https://t.me/share/url?url=%20&text=" + encodeURIComponent(orderText(sup?.name || "", orderRows(sid))), "_blank", "noopener"); });
+  on(root, "click", "[data-ocsv]", (el) => { const sid = el.dataset.ocsv; const sup = sid ? get("suppliers", sid) : null; download("HookahPOS_order.csv", toCsv([[t("Товар"), t("Штрихкод"), t("Остаток"), t("Заказать")], ...orderRows(sid).map((r) => [r.product.name, r.product.barcode || "", r.product.stock ?? 0, r.qty])])); });
   on(root, "click", "[data-oprint]", (el) => { const sid = el.dataset.oprint; printOrder(sid ? get("suppliers", sid)?.name : "", orderRows(sid)); });
   on(root, "click", "[data-oreceive]", (el) => {
     const sid = el.dataset.oreceive;

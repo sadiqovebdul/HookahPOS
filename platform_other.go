@@ -5,6 +5,7 @@ package main
 import (
 	"log"
 	"os"
+	"syscall"
 )
 
 // Non-Windows stubs exist only so the server logic can be compiled and tested on any OS.
@@ -33,3 +34,12 @@ func machineGUID() string {
 func regReadString(sub, name string) string { return "" }
 
 func regWriteString(sub, name, value string) {}
+
+// diskFree returns the bytes available to the user on the drive that holds dir.
+func diskFree(dir string) (uint64, error) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return 0, err
+	}
+	return uint64(st.Bavail) * uint64(st.Bsize), nil
+}

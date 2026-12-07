@@ -7,6 +7,7 @@ import { session, isCashier, isAdmin, hasAdmin, requireAdmin, loginScreen, logou
 import { currentShift, shiftStats, refreshBundles, applyRecurringCosts } from "./domain.js";
 import * as license from "./license.js";
 import * as updates from "./updates.js";
+import * as scheduler from "./scheduler.js";
 import { iconChat } from "./icons.js";
 import { installCashHotkeys, resetCashSearch } from "./pages/cash.js";
 import "./pages/products.js";
@@ -150,15 +151,31 @@ window.addEventListener("hookah-license", () => void checkLicense());
 // comes back as a new process, this window reloads onto it instead of staying dead.
 function watchRestart() {
   let first = "";
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); // friendly page when the program is off
   setInterval(async () => {
     try {
       const i = await fetch("/api/info", { cache: "no-store" }).then((r) => r.json());
       if (!i.boot) return;
       if (!first) first = i.boot;
       else if (i.boot !== first) location.reload();
-    } catch {}
+      lost = 0;
+      hideLost();
+    } catch {
+      if (++lost === 3) showLost();
+    }
   }, 1500);
 }
+let lost = 0;
+// The program itself stopped while the window stays open: say so (the cart is kept), offer to start it, and reconnect by itself.
+function showLost() {
+  if (document.getElementById("lostBar")) return;
+  const d = document.createElement("div");
+  d.id = "lostBar";
+  d.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99999;background:#b3261e;color:#fff;padding:10px 16px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:600";
+  d.innerHTML = `<span>${esc(t("Нет связи с программой HookahPOS. Данные не сохраняются!"))}</span><a href="hookahpos://start" style="color:#b3261e;background:#fff;padding:5px 14px;border-radius:7px;text-decoration:none">${esc(t("Запустить программу"))}</a>`;
+  document.body.appendChild(d);
+}
+function hideLost() { document.getElementById("lostBar")?.remove(); }
 
 async function boot() {
   watchRestart();
@@ -184,6 +201,7 @@ async function boot() {
   void updates.autoCheck(); // a newer version shows as a badge at the top
   setInterval(() => void updates.autoCheck(), 6 * 3600000);
   setInterval(() => { if (applyRecurringCosts()) rerender(); }, 3600000);
+  scheduler.start();
   // A second backup folder that stopped working must not go unnoticed.
   fetch("/api/info").then((r) => r.json()).then((i) => { if (i.extra?.dir && i.extra.lastError) toast(t("Копия в папку не создана") + ": " + i.extra.lastError, "bad"); }).catch(() => {});
   setInterval(() => {

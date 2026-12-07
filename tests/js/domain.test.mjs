@@ -61,7 +61,7 @@ test("not enough stock is refused, oversell optional", () => {
   db.settings.allowOversell = true;
   const r = D.createSale({ lines: [{ productId: "a", qty: 11 }], tender: { cash: 200 } });
   assert.ok(r.sale && r.oversold);
-  assert.equal(store.get("products", "a").stock, 0);
+  assert.equal(store.get("products", "a").stock, -1); // the real balance is kept, so a void restores it exactly
 });
 
 test("debt requires a customer; split payment", () => {
@@ -403,4 +403,123 @@ test("assortment: demand, days of cover and flags", () => {
   assert.ok(row("d").flags.includes("dead"));
   assert.ok(row("m").flags.includes("lowmargin"));
   assert.equal(r.rows[0].product.id, "a"); // best profit first
+});
+
+test("oversell: stock goes negative and void restores exactly the original stock", () => {
+  fresh({ settings: { allowOversell: true } });
+  D.openShift(0, "x");
+  const { sale } = D.createSale({ lines: [{ productId: "b", qty: 8 }], tender: { cash: 5 } }); // had 5
+  assert.equal(store.get("products", "b").stock, -3);
+  D.voidSale(sale, "test", "x");
+  assert.equal(store.get("products", "b").stock, 5); // used to become 8
+});
+
+test("oversell: return and deleting the return keep the stock exact", () => {
+  fresh({ settings: { allowOversell: true } });
+  D.openShift(0, "x");
+  const { sale } = D.createSale({ lines: [{ productId: "b", qty: 8 }], tender: { cash: 5 } });
+  const r = D.createReturn(sale, [{ productId: "b", qty: 8 }], { method: "cash", reason: "", user: "x" });
+  assert.equal(store.get("products", "b").stock, 5);
+  assert.equal(D.deleteReturn(r.ret).error, "stock_used"); // the goods are not there any more
+  assert.equal(store.get("products", "b").stock, 5);
+});
+
+test("without oversell the stock check still blocks the sale", () => {
+  fresh();
+  D.openShift(0, "x");
+  assert.equal(D.createSale({ lines: [{ productId: "b", qty: 6 }], tender: { cash: 5 } }).error, "stock");
+  assert.equal(store.get("products", "b").stock, 5);
+});
+
+test("debt limit: blocks credit above the limit, allows within it, 0 means no limit", () => {
+  fresh();
+  store.put("customers", { id: "lim", name: "Лимит", debtLimit: 30 });
+  D.openShift(0, "x");
+  const sell = (qty, id = "lim") => D.createSale({ lines: [{ productId: "a", qty }], tender: {}, customerId: id });
+  assert.ok(sell(2).sale); // 25 on credit, limit 30
+  const r = sell(1); // 25 + 12.5 > 30
+  assert.equal(r.error, "debt_limit");
+  assert.equal(r.owed, 25);
+  assert.equal(r.limit, 30);
+  assert.equal(r.add, 12.5);
+  assert.equal(store.get("products", "a").stock, 8); // the blocked sale took nothing
+  D.payDebt("lim", 25, "cash", "x");
+  assert.ok(sell(2).sale); // debt paid → room again
+  assert.ok(sell(1, "c1").sale); // customer without a limit
+  store.put("customers", { id: "lim", name: "Лимит", debtLimit: 0 });
+  assert.ok(sell(1).sale);
+});
+
+test("debt limit does not block paid sales of a customer over the limit", () => {
+  fresh();
+  store.put("customers", { id: "lim", name: "Лимит", debtLimit: 10 });
+  D.openShift(0, "x");
+  assert.ok(D.createSale({ lines: [{ productId: "a", qty: 1 }], tender: { cash: 12.5 }, customerId: "lim" }).sale);
+});
+
+test("waPhone / waLink normalise Azerbaijani numbers", () => {
+  assert.equal(D.waPhone("055 329 25 30"), "994553292530");
+  assert.equal(D.waPhone("+994 55 329-25-30"), "994553292530");
+  assert.equal(D.waPhone("55 329 25 30"), "994553292530");
+  assert.equal(D.waPhone("00994553292530"), "994553292530");
+  assert.equal(D.waPhone("123"), "");
+  assert.equal(D.waPhone(""), "");
+  assert.equal(D.waLink("0553292530", "привет мир"), "https://wa.me/994553292530?text=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82%20%D0%BC%D0%B8%D1%80");
+  assert.equal(D.waLink("", "x"), "https://wa.me/?text=x");
+});
+
+test("day summary: revenue, checks, profit and expected cash", () => {
+  fresh();
+  D.openShift(100, "x");
+  D.createSale({ lines: [{ productId: "a", qty: 2 }], tender: { cash: 25 } }); // revenue 25, cost 16
+  D.createSale({ lines: [{ productId: "a", qty: 1 }], tender: { card: 12.5 } });
+  const d = D.daySummary();
+  assert.equal(d.revenue, 37.5);
+  assert.equal(d.count, 2);
+  assert.equal(d.profit, 37.5 - 24);
+  assert.equal(d.expectedCash, 125); // 100 opening + 25 cash
+  assert.equal(d.shiftOpen, true);
+});
+
+test("period comparison: previous period has the same length and percent change", () => {
+  const from = new Date(2026, 10, 10), to = new Date(2026, 10, 17); // 7 days
+  const [pf, pt] = D.previousPeriod(from, to);
+  assert.equal(pf.getTime(), new Date(2026, 10, 3).getTime());
+  assert.equal(pt.getTime(), from.getTime());
+  assert.equal(D.pctChange(150, 100), 50);
+  assert.equal(D.pctChange(50, 100), -50);
+  assert.equal(D.pctChange(10, 0), null);
+});
+
+test("sales by weekday (Monday = 0) and per-weekday day count", () => {
+  fresh();
+  D.openShift(0, "x");
+  const { sale } = D.createSale({ lines: [{ productId: "a", qty: 1 }], tender: { cash: 12.5 } });
+  const d = new Date(2026, 10, 18, 12, 0, 0); // Wednesday
+  sale.date = d.toISOString();
+  store.put("sales", sale);
+  const r = D.periodReport(new Date(2026, 10, 1), new Date(2026, 11, 1));
+  assert.equal(r.byWeekday[2], 12.5);
+  assert.equal(r.byWeekday[0], 0);
+  assert.equal(r.weekdayDays[2], 1);
+});
+
+test("daily summary is due once per day after the set time", () => {
+  const s = { dailySummaryOn: true, dailySummaryTime: "22:00" };
+  const at = (h, m = 0, day = 18) => new Date(2026, 10, day, h, m);
+  assert.equal(D.dailySummaryDue(s, at(21, 59), ""), false);
+  assert.equal(D.dailySummaryDue(s, at(22, 0), ""), true);
+  assert.equal(D.dailySummaryDue(s, at(23, 30), "2026-11-17"), true); // sent yesterday only
+  assert.equal(D.dailySummaryDue(s, at(23, 30), "2026-11-18"), false); // already sent today
+  assert.equal(D.dailySummaryDue({ ...s, dailySummaryOn: false }, at(23), ""), false);
+  assert.equal(D.dailySummaryDue({ ...s, dailySummaryTime: "bad" }, at(23), ""), false);
+  assert.equal(D.dailySummaryDue({ ...s, dailySummaryTime: "25:00" }, at(23), ""), false);
+});
+
+test("shift open hours: closed shift is 0, open one counts hours", () => {
+  const now = new Date(2026, 10, 18, 12, 0);
+  assert.equal(D.shiftOpenHours(null, now), 0);
+  assert.equal(D.shiftOpenHours({ openedAt: new Date(2026, 10, 17, 18, 0).toISOString(), closedAt: "x" }, now), 0);
+  assert.equal(D.shiftOpenHours({ openedAt: new Date(2026, 10, 17, 18, 0).toISOString() }, now), 18);
+  assert.ok(D.shiftOpenHours({ openedAt: new Date(2026, 10, 18, 11, 0).toISOString() }, now) < 16);
 });

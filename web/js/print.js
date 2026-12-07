@@ -35,14 +35,14 @@ export function printHtml(html, pageCss = "", title = "HookahPOS") {
 const receiptCss = (w) => `
 @page{size:${w}mm auto;margin:2mm}
 *{box-sizing:border-box}
-body{font:${w === 58 ? 11 : 12}px/1.35 Arial,Helvetica,sans-serif;width:${w - 6}mm;margin:0 auto;color:#000}
-.c{text-align:center}.b{font-weight:700}.sm{font-size:10px}
+body{font:700 ${w === 58 ? 11 : 12}px/1.35 Arial,Helvetica,sans-serif;width:${w - 6}mm;margin:0 auto;color:#000;-webkit-text-stroke:.25px #000}
+.c{text-align:center}.b{font-weight:800}.sm{font-size:${w === 58 ? 10 : 11}px;font-weight:700}
 h2{margin:0 0 2px;font-size:${w === 58 ? 15 : 17}px}
 .dash{border-top:1px dashed #000;margin:6px 0}
 .row{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
 .row .n{flex:1;min-width:0;word-break:break-word}
-.big{font-size:${w === 58 ? 14 : 16}px;font-weight:700}
-.muted{color:#333}`;
+.big{font-size:${w === 58 ? 14 : 16}px;font-weight:800}
+.muted{color:#000}`;
 
 export function receiptHtml(sale) {
   const s = db.settings;

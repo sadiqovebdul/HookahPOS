@@ -3,7 +3,7 @@ import { $, $$, esc, uid, num, int, cents, r2, norm } from "../util.js";
 import { t, money, fmtNum, fmtCur, fmtDateTime } from "../i18n.js";
 import { toast, on, modal, confirmBox, head, pill, promptBox } from "../ui.js";
 import { register, rerender, go } from "../router.js";
-import { activeProducts, findByCode, debtMap, createSale, calcTotals, currentShift, lowStock, minOf } from "../domain.js";
+import { daySummary, activeProducts, findByCode, debtMap, createSale, calcTotals, currentShift, lowStock, minOf } from "../domain.js";
 import { session, isAdmin, hasAdmin, requireAdmin, audit, userName, isCashier } from "../auth.js";
 import { printReceipt } from "../print.js";
 import { productDialog } from "./productform.js";
@@ -105,6 +105,12 @@ function payPreview(info) {
 }
 
 /* ---------------- rendering ---------------- */
+function daySumHtml() {
+  const d = daySummary();
+  const cell = (label, value, extra = "") => `<div class="daycell"><div class="muted" style="font-size:11px">${esc(label)}</div><div style="font-weight:800;font-size:16px">${value}</div>${extra}</div>`;
+  return `<div class="panel pad" id="daySum" style="margin-bottom:12px;display:flex;gap:26px;flex-wrap:wrap;align-items:center"><b style="font-size:12px;color:var(--muted)">${esc(t("СЕГОДНЯ"))}</b>${cell(t("Выручка"), money(d.revenue))}${cell(t("Чеков"), d.count + (d.count ? `<span class="muted" style="font-size:11px;font-weight:400"> · ${esc(t("средний"))} ${money(d.avgCheck)}</span>` : ""))}${cell(t("Прибыль"), money(d.profit))}${d.shiftOpen ? cell(t("Наличных в кассе"), money(d.expectedCash)) : ""}${d.debt > 0 ? cell(t("Продано в долг"), money(d.debt)) : ""}</div>`;
+}
+
 function render() {
   const s = db.settings;
   const shift = currentShift();
@@ -115,7 +121,8 @@ function render() {
   const lowHtml = low.length
     ? `<div class="notice warn" style="margin-bottom:12px"><b>${esc(t("Мало на складе ({n}):", { n: low.length }))}</b> ${low.slice(0, 6).map((x) => esc(x.name) + " — " + x.stock).join(" · ")}${low.length > 6 ? " · …" : ""} <button class="linkbtn" data-act="to-order">${esc(t("Заказать у поставщика"))}</button></div>`
     : "";
-  return `${head(t("Новая продажа"), t("Сканируйте штрихкод или найдите товар. Пример: 5*штрихкод — сразу 5 штук."), `<span class="muted" style="font-size:12px">F2 ${esc(t("поиск"))} · F8 ${esc(t("отложить"))} · F9 ${esc(t("оплата"))}</span>`)}${banner}${lowHtml}
+  const sumHtml = (isAdmin() || !hasAdmin() || Date.now() < session.elevatedUntil) && !isCashier() && s.showDaySummary !== false ? daySumHtml() : "";
+  return `${head(t("Новая продажа"), t("Сканируйте штрихкод или найдите товар. Пример: 5*штрихкод — сразу 5 штук."), `<span class="muted" style="font-size:12px">F2 ${esc(t("поиск"))} · F8 ${esc(t("отложить"))} · F9 ${esc(t("оплата"))}</span>`)}${banner}${sumHtml}${lowHtml}
 <div class="cashgrid"><section class="panel pad" id="catalog">${catalogHtml()}</section><section class="panel pad" id="cartPanel">${cartHtml()}</section></div>`;
 }
 
@@ -320,6 +327,7 @@ async function payInner() {
       no_shift: t("Смена не открыта"),
       need_customer: t("Для продажи в долг выберите клиента"),
       overpay_noncash: t("Карта и перевод больше суммы чека"),
+      debt_limit: t("Лимит долга клиента превышен: долг {o}, в долг {a}, лимит {l}", { o: money(res.owed), a: money(res.add), l: money(res.limit) }),
     }[res.error] || t("Не удалось завершить продажу");
     toast(msg, "bad");
     if (btn) btn.disabled = false;

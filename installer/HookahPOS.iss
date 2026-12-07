@@ -1,13 +1,13 @@
 ﻿; HookahPOS installer script (Inno Setup 6.3 or newer).
 ; This file MUST stay UTF-8 *with BOM* - it contains Cyrillic text and a Cyrillic file name.
-; The version is passed by the build: ISCC /DAppVersion=1.8.1 installer\HookahPOS.iss
+; The version is passed by the build: ISCC /DAppVersion=1.9.0 installer\HookahPOS.iss
 
 #if Ver < 0x06030000
   #error Inno Setup 6.3 or newer is required.
 #endif
 
 #ifndef AppVersion
-  #define AppVersion "1.8.1"
+  #define AppVersion "1.9.0"
 #endif
 #define AppName "HookahPOS"
 #define AppPublisher "Abo Team MMC"
@@ -60,6 +60,12 @@ Source: "..\README_RU.md"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{group}\HookahPOS"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\HookahPOS_Icon.ico"
 Name: "{autodesktop}\HookahPOS"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\HookahPOS_Icon.ico"; Tasks: desktopicon
 Name: "{userstartup}\HookahPOS"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\HookahPOS_Icon.ico"; Tasks: startup
+
+[Registry]
+; hookahpos://start lets an open window (or the "program is not running" page) start the program again.
+Root: HKCU; Subkey: "Software\Classes\hookahpos"; ValueType: string; ValueName: ""; ValueData: "URL:HookahPOS"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\hookahpos"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\hookahpos\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --restarted"
 
 [Run]
 ; --restarted: if an old window is still open it reloads itself onto the new version, so no second window is opened.

@@ -19,11 +19,12 @@ let upd = { state: "idle", msg: "" }; // idle | checking | none | newer | error 
 let current = "";
 let rb = { state: "idle", versions: [], msg: "", min: "" }; // rollback list: idle | loading | list | error
 let tg = { tokenSet: false, chat: "", configured: false }; // Telegram report settings (the token itself never comes back)
+let sysCheck = null; // result of "Проверка системы": {busy} | {error} | {checks}
 let tgChats = []; // chats found for the bot
 let wa = { tokenSet: false, phoneId: "", to: "", template: "", lang: "ru", configured: false }; // WhatsApp Business API settings (the token never comes back)
 
 export function extraHtml() {
-  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xTelegram" style="grid-column:1/-1"></section><section class="panel pad" id="xWhatsapp" style="grid-column:1/-1"></section><section class="panel pad" id="xWindow" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
+  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xTelegram" style="grid-column:1/-1"></section><section class="panel pad" id="xWhatsapp" style="grid-column:1/-1"></section><section class="panel pad" id="xDaily" style="grid-column:1/-1"></section><section class="panel pad" id="xCheck" style="grid-column:1/-1"></section><section class="panel pad" id="xWindow" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
 }
 
 function backupPanel() {
@@ -99,6 +100,34 @@ ${L("xWaTo", t("Ваш номер для отчётов"), wa.to, "+994501234567
 <div class="muted" style="font-size:12px;margin-top:8px">${wa.configured ? "✓ " + esc(t("Настроено")) : esc(t("Не настроено"))}. ${esc(t("Если сообщение обычным текстом не проходит (прошло больше 24 часов с вашего последнего сообщения номеру бизнеса), отчёт уходит через шаблон. Токен хранится только на этом компьютере."))}</div>`;
 }
 
+function dailyPanel() {
+  const s = db.settings;
+  return `<h3 style="margin-top:0">🌙 ${esc(t("Итог дня и напоминания"))}</h3><p class="muted" style="margin-top:0">${esc(t("Работает, пока программа открыта на компьютере. Сообщение уходит в Telegram и/или WhatsApp, если они настроены выше."))}</p>
+<div class="checkrow" style="margin:8px 0"><input type="checkbox" id="xDayOn" ${s.dailySummaryOn ? "checked" : ""}><label for="xDayOn">${esc(t("Присылать итог дня в назначенное время (даже если смена не закрыта)"))}</label></div>
+<div class="field" style="max-width:200px"><label for="xDayTime">${esc(t("Время отправки"))}</label><input id="xDayTime" type="time" value="${esc(s.dailySummaryTime || "22:00")}"></div>
+<div class="checkrow" style="margin:8px 0"><input type="checkbox" id="xLongOn" ${s.longShiftRemind === false ? "" : "checked"}><label for="xLongOn">${esc(t("Напомнить, если смена открыта больше 16 часов"))}</label></div>`;
+}
+
+const CHECK_LABEL = () => ({
+  disk: t("Свободное место на диске"), write: t("Запись в папку с данными"), db: t("Целостность базы данных"), license: t("Лицензия"),
+  backupdir: t("Копия в дополнительную папку"), github: t("Связь с GitHub (обновления)"), telegram: t("Telegram"), whatsapp: t("WhatsApp"),
+});
+function checkDetail(c) {
+  if (c.id === "license") {
+    const [k, v] = String(c.detail || "").split(":");
+    if (k === "trial") return t("пробный период, осталось дней: {n}", { n: v });
+    if (k === "days") return t("осталось дней: {n}", { n: v });
+    if (k === "unlimited") return t("бессрочная");
+  }
+  return c.detail || "";
+}
+function checkPanel() {
+  const body = !sysCheck || sysCheck.busy ? "" : sysCheck.error
+    ? `<div class="notice bad">${esc(sysCheck.error)}</div>`
+    : `<div class="tablewrap"><table><tbody>${sysCheck.checks.map((c) => `<tr><td style="width:26px">${{ ok: "✅", warn: "⚠️", bad: "❌", skip: "➖" }[c.status] || ""}</td><td>${esc(CHECK_LABEL()[c.id] || c.id)}</td><td class="muted">${c.status === "skip" ? esc(t("не настроено")) : esc(checkDetail(c))}</td></tr>`).join("")}</tbody></table></div>`;
+  return `<h3 style="margin-top:0">🩺 ${esc(t("Проверка системы"))}</h3><p class="muted" style="margin-top:0">${esc(t("Проверяет диск, запись данных, базу, лицензию и связь с интернет-сервисами. Пригодится перед звонком в поддержку."))}</p><div class="actions"><button class="primary" data-x="syscheck" ${sysCheck?.busy ? "disabled" : ""}>${esc(sysCheck?.busy ? t("Проверяю…") : t("Проверить"))}</button></div>${body}`;
+}
+
 function windowPanel() {
   const merged = appwin.isMerged();
   return `<h3 style="margin-top:0">🖥 ${esc(t("Окно программы"))}</h3>${merged
@@ -111,6 +140,8 @@ function paint() {
   set("xLicense", license.panelHtml());
   set("xTelegram", telegramPanel());
   set("xWhatsapp", whatsappPanel());
+  set("xDaily", dailyPanel());
+  set("xCheck", checkPanel());
   set("xWindow", windowPanel());
   set("xBackup", backupPanel());
   set("xMobile", mobilePanel());
@@ -246,6 +277,16 @@ export function mountExtra(root) {
       document.getElementById("xUpdFile").click();
     }
   });
+  on(root, "click", "[data-x=syscheck]", async () => {
+    sysCheck = { busy: true };
+    paint();
+    const r = await post("/api/selfcheck");
+    sysCheck = r.ok && Array.isArray(r.checks) ? { checks: r.checks } : { error: t("Не удалось выполнить проверку") };
+    paint();
+  });
+  on(root, "change", "#xDayOn", (el) => { db.settings.dailySummaryOn = el.checked; touchSettings(); });
+  on(root, "change", "#xDayTime", (el) => { db.settings.dailySummaryTime = el.value || "22:00"; db.settings.dailySummaryLast = ""; touchSettings(); });
+  on(root, "change", "#xLongOn", (el) => { db.settings.longShiftRemind = el.checked; touchSettings(); });
   on(root, "change", "#xTgAuto", (el) => { db.settings.telegramAuto = el.checked; touchSettings(); });
   on(root, "change", "#xWaAuto", (el) => { db.settings.whatsappAuto = el.checked; touchSettings(); });
   on(root, "change", "#xMob", async (el) => {
