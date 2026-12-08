@@ -1,5 +1,6 @@
 // Русский текст — ключ. [азербайджанский, английский]. Нет записи — показывается русский.
 export const DICT = {
+  "Клиент уже погасил долг по этому чеку. Оформите возврат вместо аннулирования.": ["Müştəri bu çek üzrə borcu artıq ödəyib. Ləğv etmək əvəzinə qaytarma rəsmiləşdirin.", "The customer has already paid off the debt of this receipt. Make a return instead of voiding."],
   "Нет связи с программой HookahPOS. Данные не сохраняются!": ["HookahPOS proqramı ilə əlaqə yoxdur. Məlumat saxlanmır!", "No connection to the HookahPOS program. Data is not being saved!"],
   "Запустить программу": ["Proqramı işə sal", "Start the program"],
   "Время отправки": ["Göndərmə vaxtı", "Send time"],

@@ -78,6 +78,14 @@ export function debtMap() {
   return m;
 }
 export const debtOf = (customerId) => debtMap().get(customerId) || 0;
+/** What the customer owes in cents, WITHOUT clamping at zero (a negative number would be money the shop owes the customer). */
+export function debtRawCents(customerId, exceptSaleId = "") {
+  let v = 0;
+  for (const s of db.sales) if (!s.voided && s.customerId === customerId && s.id !== exceptSaleId) v += cents(s.debtAzn);
+  for (const r of db.returns) if (r.customerId === customerId) v -= cents(r.debtReductionAzn);
+  for (const p of db.payments) if (p.customerId === customerId) v -= cents(p.amountAzn);
+  return v;
+}
 
 export function returnedQtyMap() {
   const m = new Map();
@@ -300,6 +308,8 @@ export function voidSale(sale, reason, user) {
     const sh = get("shifts", sale.shiftId);
     if (sh?.closedAt) return { error: "shift_closed" };
   }
+  // The customer already paid off a debt that this receipt created: cancelling it would leave the shop owing him money.
+  if (sale.customerId && cents(sale.debtAzn) > 0 && debtRawCents(sale.customerId, sale.id) < 0) return { error: "debt_paid" };
   for (const [id, q] of stockEffect(sale.lines)) {
     const p = get("products", id);
     if (p) {

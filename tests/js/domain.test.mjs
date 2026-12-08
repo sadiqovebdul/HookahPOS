@@ -523,3 +523,16 @@ test("shift open hours: closed shift is 0, open one counts hours", () => {
   assert.equal(D.shiftOpenHours({ openedAt: new Date(2026, 10, 17, 18, 0).toISOString() }, now), 18);
   assert.ok(D.shiftOpenHours({ openedAt: new Date(2026, 10, 18, 11, 0).toISOString() }, now) < 16);
 });
+
+test("a receipt whose debt was already paid cannot be voided (would leave the shop owing the customer)", () => {
+  fresh();
+  D.openShift(0, "x");
+  const { sale } = D.createSale({ lines: [{ productId: "a", qty: 2 }], tender: {}, customerId: "c1" }); // 25 on credit
+  D.payDebt("c1", 25, "cash", "x");
+  assert.equal(D.voidSale(sale, "t", "x").error, "debt_paid");
+  assert.ok(!sale.voided);
+  assert.equal(store.get("products", "a").stock, 8);
+  // a partly paid debt can be voided only while the rest still covers it → here not
+  const s2 = D.createSale({ lines: [{ productId: "a", qty: 1 }], tender: {}, customerId: "c1" }).sale; // 12.5 more
+  assert.ok(D.voidSale(s2, "t", "x").sale); // payments (25) still covered by sale 1 (25)
+});

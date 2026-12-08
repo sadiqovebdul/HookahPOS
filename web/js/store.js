@@ -99,7 +99,7 @@ function applyState(data) {
   for (const c of COLLS) db[c] = Array.isArray(data?.[c]) ? data[c].filter((r) => r && r.id) : [];
   reindex();
   for (const p of db.products) {
-    p.stock = Math.max(0, Number(p.stock) || 0);
+    p.stock = Number(p.stock) || 0; // may legitimately be negative after selling without stock
     p.price = Math.max(0, Number(p.price) || 0);
     p.cost = Math.max(0, Number(p.cost) || 0);
   }

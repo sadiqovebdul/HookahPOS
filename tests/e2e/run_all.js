@@ -21,6 +21,8 @@ const SCENARIOS = [
   ['cash_v19.js', 'Day summary, debt limit/reminder, oversell, supplier order sending, report comparison, daily summary, system check'],
   ['update_rollback.js', 'Update badge, version rollback, footer in 3 languages'],
 ];
+// The monkey test presses every control in 3 languages (about 13 minutes): run it with MONKEY=1.
+if (process.env.MONKEY) SCENARIOS.push(['monkey.js', 'Presses every control on every page in RU/AZ/EN and fails on any JavaScript error']);
 // The license scenario needs the owner's secret key, which is never in the repository.
 if (process.env.LICGEN_KEY && fs.existsSync(process.env.LICGEN_BIN || path.resolve(__dirname, 'licgen'))) SCENARIOS.push(['license.js', 'License: trial, keys, expiry, lock screen']);
 

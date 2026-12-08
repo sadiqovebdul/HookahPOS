@@ -1,4 +1,4 @@
-// 1.9.0: day summary on the till, debt limit and reminder, oversell stock, supplier order sending,
+// 1.9.1: day summary on the till, debt limit and reminder, oversell stock, supplier order sending,
 // report comparison + weekday chart, daily summary / long-shift reminder, system check.
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -55,9 +55,19 @@ const TOK = '123456789:AAEabcdefghijklmnopqrstuvwxyz_12345';
     S.db.settings.allowOversell = true;
     const o = D.createSale({ lines: [{ productId: 'p1', qty: 10 }], tender: { cash: 200 }, user: 'x' });
     const stockAfter = S.get('products', 'p1').stock;
-    D.voidSale(o.sale, 'test', 'x');
-    return { a: a.error, b: !!b.sale, stockAfter, stockRestored: S.get('products', 'p1').stock, oversold: o.oversold };
+    await S.save(); window.__oversold = o.sale.id;
+    return { a: a.error, b: !!b.sale, stockAfter, oversold: o.oversold };
   });
+  await page.reload(); await page.waitForSelector('.navbtn');
+  const r2 = await page.evaluate(async () => {
+    const D = await import('/js/domain.js'); const S = await import('/js/store.js');
+    const afterReload = S.get('products', 'p1').stock;
+    const sale = S.db.sales.find(x => x.lines.some(l => l.qty === 10));
+    D.voidSale(sale, 'test', 'x');
+    return { afterReload, stockRestored: S.get('products', 'p1').stock };
+  });
+  r.stockRestored = r2.stockRestored;
+  ok(r2.afterReload === -7, 'negative stock survives a reload (' + r2.afterReload + ')');
   ok(r.a === 'debt_limit' && r.b, 'debt limit: 40 refused, 20 allowed');
   ok(r.oversold && r.stockAfter === -7 && r.stockRestored === 3, `oversell keeps the real balance (${r.stockAfter}) and void restores it (${r.stockRestored})`);
 

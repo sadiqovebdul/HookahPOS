@@ -108,6 +108,7 @@ async function voidDialog(s) {
   const reason = await promptBox(t("Причина аннулирования"), { title: t("Аннулировать чек №{n}?", { n: s.number }), hint: t("Товар вернётся на склад, чек исчезнет из отчётов и долгов."), ok: t("Аннулировать") });
   if (!reason || !reason.trim()) return;
   const res = voidSale(s, reason.trim(), userName());
+  if (res.error === "debt_paid") return toast(t("Клиент уже погасил долг по этому чеку. Оформите возврат вместо аннулирования."), "bad");
   if (res.error) return toast(t("Не удалось аннулировать"), "bad");
   audit("void_sale", `№${s.number}: ${reason}`);
   await save();

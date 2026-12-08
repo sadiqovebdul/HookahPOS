@@ -30,6 +30,9 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Unit and randomised consistency tests (money, stock, debts)
+        run: node --test tests/js/*.test.mjs
+
       - name: Build the program for the test
         run: |
           go mod tidy
