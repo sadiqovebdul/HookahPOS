@@ -19,6 +19,7 @@ const SCENARIOS = [
   ['whatsapp.js', 'WhatsApp reports through the Business API, icons, share buttons'],
   ['app_window.js', 'App window: installable manifest, merged top bar, install guide'],
   ['cash_v19.js', 'Day summary, debt limit/reminder, oversell, supplier order sending, report comparison, daily summary, system check'],
+  ['v110.js', 'Payroll, receipt printing settings (density, logo, QR), support report, phone stocktake over https'],
   ['update_rollback.js', 'Update badge, version rollback, footer in 3 languages'],
 ];
 // The monkey test presses every control in 3 languages (about 13 minutes): run it with MONKEY=1.
