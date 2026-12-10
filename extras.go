@@ -11,7 +11,6 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -217,6 +216,7 @@ func (a *app) copyToExtra(dir, name string) error {
 func (a *app) extraRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/config/backup-dir", a.backupDirHandler)
 	mux.HandleFunc("/api/mobile", a.mobileSettingsHandler)
+	mux.HandleFunc("/api/phone-inventory", a.phoneInvHandler)
 	mux.HandleFunc("/api/update/check", a.updateCheckHandler)
 	mux.HandleFunc("/api/update/releases", a.updateReleasesHandler)
 	mux.HandleFunc("/api/update/install", a.updateInstallHandler)
@@ -330,6 +330,17 @@ func (a *app) mobileInfo() map[string]any {
 		urls = append(urls, "http://"+ip+":"+port+"/#"+a.cfg.MobileToken)
 	}
 	info["urls"] = urls
+	// camera pages need HTTPS: the same phone server on a second port with a self-signed certificate
+	secure := []string{}
+	if a.mobileTLS != nil {
+		if _, p, err := net.SplitHostPort(a.mobileTLS.Addr); err == nil {
+			for _, ip := range lanIPs() {
+				secure = append(secure, "https://"+ip+":"+p+"/inv#"+a.cfg.MobileToken)
+			}
+		}
+	}
+	info["secureUrls"] = secure
+	info["secureError"] = a.mobileTLSErr
 	info["token"] = a.cfg.MobileToken
 	return info
 }
@@ -363,11 +374,14 @@ func (a *app) mobileSettingsHandler(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) stopMobile() {
 	a.mu.Lock()
-	srv := a.mobile
-	a.mobile = nil
+	srv, tlsSrv := a.mobile, a.mobileTLS
+	a.mobile, a.mobileTLS, a.mobileTLSErr = nil, nil, ""
 	a.mu.Unlock()
 	if srv != nil {
 		_ = srv.Close()
+	}
+	if tlsSrv != nil {
+		_ = tlsSrv.Close()
 	}
 }
 
@@ -405,6 +419,7 @@ func (a *app) applyMobile() {
 			log.Printf("phone server: %v", e)
 		}
 	}()
+	a.startMobileTLS(a.mobileHandler())
 }
 
 func privateClient(remote string) bool {
@@ -427,12 +442,21 @@ func (a *app) mobileHandler() http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		if r.URL.Path == "/m/inventory" {
+			a.mobileInventory(w, r)
+			return
+		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.NotFound(w, r)
 			return
 		}
 		p := r.URL.Path
 		switch {
+		case p == "/inv":
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = "/inv.html"
+			serveStatic(w, r2)
+			return
 		case p == "/m/data":
 			a.mobileData(w, r)
 			return
@@ -468,23 +492,7 @@ func (a *app) tooManyFails(ip string, add bool) bool {
 }
 
 func (a *app) mobileData(w http.ResponseWriter, r *http.Request) {
-	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if a.tooManyFails(ip, false) {
-		http.Error(w, "too many attempts, wait a minute", http.StatusTooManyRequests)
-		return
-	}
-	if !a.licenseActive() {
-		writeJSON(w, http.StatusPaymentRequired, map[string]any{"error": "license"})
-		return
-	}
-	a.mu.Lock()
-	token := a.cfg.MobileToken
-	enabled := a.cfg.MobileEnabled
-	a.mu.Unlock()
-	got := r.Header.Get("X-Token")
-	if !enabled || token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
-		a.tooManyFails(ip, true)
-		http.Error(w, "forbidden", http.StatusForbidden)
+	if !a.mobileAuth(w, r) {
 		return
 	}
 	state, rev, total, err := a.readState()

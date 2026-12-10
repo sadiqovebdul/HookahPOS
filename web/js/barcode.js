@@ -1,6 +1,6 @@
 // Code 128 encoder (subsets B and C) that renders crisp SVG for labels and receipts.
 // Scanners read it like any shop barcode.
-const P = [
+export const CODE128_PATTERNS = [
   "212222","222122","222221","121223","121322","131222","122213","122312","132212","221213",
   "221312","231212","112232","122132","122231","113222","123122","123221","223211","221132",
   "221231","213212","223112","312131","311222","321122","321221","312212","322112","322211",
@@ -13,6 +13,7 @@ const P = [
   "214121","412121","111143","111341","131141","114113","114311","411113","411311","113141",
   "114131","311141","411131","211412","211214","211232","2331112",
 ];
+const P = CODE128_PATTERNS;
 const START_B = 104, START_C = 105, CODE_B = 100, CODE_C = 99, STOP = 106;
 
 /** Returns the Code 128 symbol values (start … checksum, stop) for printable ASCII text. */

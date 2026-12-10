@@ -1,4 +1,5 @@
 // Printing through a hidden iframe: receipts (58/80 mm), Z-reports, price labels, order lists.
+import { qrSvg } from "./qr.js";
 import { db, get } from "./store.js";
 import { esc, cents } from "./util.js";
 import { t, moneyPlain, fmtDateTime, fmtDate, fmtTime } from "./i18n.js";
@@ -32,17 +33,25 @@ export function printHtml(html, pageCss = "", title = "HookahPOS") {
   else frame.onload = () => setTimeout(go, 50);
 }
 
-const receiptCss = (w) => `
+const DENSITY = { normal: { weight: 400, bold: 700, stroke: 0 }, bold: { weight: 700, bold: 800, stroke: 0.25 }, extra: { weight: 800, bold: 900, stroke: 0.55 } };
+export const receiptCss = (w, density = db.settings.receiptDensity, fontScale = db.settings.receiptFont) => {
+  const d = DENSITY[density] || DENSITY.bold;
+  const k = { s: 0.9, m: 1, l: 1.15 }[fontScale] || 1;
+  const px = (n) => Math.round(n * k * 10) / 10;
+  return `
 @page{size:${w}mm auto;margin:2mm}
 *{box-sizing:border-box}
-body{font:700 ${w === 58 ? 11 : 12}px/1.35 Arial,Helvetica,sans-serif;width:${w - 6}mm;margin:0 auto;color:#000;-webkit-text-stroke:.25px #000}
-.c{text-align:center}.b{font-weight:800}.sm{font-size:${w === 58 ? 10 : 11}px;font-weight:700}
-h2{margin:0 0 2px;font-size:${w === 58 ? 15 : 17}px}
+body{font:${d.weight} ${px(w === 58 ? 11 : 12)}px/1.35 Arial,Helvetica,sans-serif;width:${w - 6}mm;margin:0 auto;color:#000;${d.stroke ? `-webkit-text-stroke:${d.stroke}px #000` : ""}}
+.c{text-align:center}.b{font-weight:${d.bold}}.sm{font-size:${px(w === 58 ? 10 : 11)}px;font-weight:${d.weight}}
+h2{margin:0 0 2px;font-size:${px(w === 58 ? 15 : 17)}px}
 .dash{border-top:1px dashed #000;margin:6px 0}
 .row{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
 .row .n{flex:1;min-width:0;word-break:break-word}
-.big{font-size:${w === 58 ? 14 : 16}px;font-weight:800}
-.muted{color:#000}`;
+.big{font-size:${px(w === 58 ? 14 : 16)}px;font-weight:${d.bold}}
+.muted{color:#000}
+.logo{display:block;margin:0 auto 4px;width:70%;image-rendering:pixelated}
+.qr{text-align:center;margin-top:6px}.qr svg{display:block;margin:0 auto}`;
+};
 
 export function receiptHtml(sale) {
   const s = db.settings;
@@ -55,7 +64,9 @@ export function receiptHtml(sale) {
     .map((p) => `<div class="row"><span>${esc(L[p.method] || p.method)}</span><span>${moneyPlain(p.amountAzn)} AZN</span></div>`)
     .join("");
   const cur = sale.currency && sale.currency !== "AZN" ? `<div class="row"><span>${esc(t("В валюте"))}</span><span>${moneyPlain(sale.totalCurrency)} ${esc(sale.currency)}</span></div>` : "";
-  return `<div class="c"><h2>${esc(s.storeName || "Hookah POS")}</h2>${s.storeAddress ? `<div class="sm">${esc(s.storeAddress)}</div>` : ""}${s.storePhone ? `<div class="sm">${esc(s.storePhone)}</div>` : ""}${s.storeTaxId ? `<div class="sm">${esc(t("VÖEN"))}: ${esc(s.storeTaxId)}</div>` : ""}</div>
+  const logo = s.receiptLogo ? `<img class="logo" src="${esc(s.receiptLogo)}" alt="">` : "";
+  const qr = s.receiptQrOn && s.receiptQr ? qrSvg(s.receiptQr, Number(s.paperWidth) === 58 ? 24 : 30, 3, "mm") : "";
+  return `<div class="c">${logo}<h2>${esc(s.storeName || "Hookah POS")}</h2>${s.storeAddress ? `<div class="sm">${esc(s.storeAddress)}</div>` : ""}${s.storePhone ? `<div class="sm">${esc(s.storePhone)}</div>` : ""}${s.storeTaxId ? `<div class="sm">${esc(t("VÖEN"))}: ${esc(s.storeTaxId)}</div>` : ""}</div>
 <div class="dash"></div>
 <div class="row"><span>${esc(t("Чек"))} №${esc(sale.number)}</span><span>${esc(fmtDateTime(sale.date))}</span></div>
 ${sale.user ? `<div class="row"><span>${esc(t("Кассир"))}</span><span>${esc(sale.user)}</span></div>` : ""}
@@ -70,7 +81,12 @@ ${sale.voided ? `<div class="c b" style="margin-top:6px">*** ${esc(t("АННУЛ
 <div class="dash"></div>
 <div class="c sm">${esc(s.receiptFooter || "")}</div>
 ${s.receiptNonFiscal ? `<div class="c sm muted" style="margin-top:3px">${esc(t("Не является фискальным документом"))}</div>` : ""}
+${qr ? `<div class="qr">${qr}${s.receiptQrCaption ? `<div class="sm">${esc(s.receiptQrCaption)}</div>` : ""}</div>` : ""}
 <div style="height:6mm"></div>`;
+}
+/** A made-up receipt for the settings preview and the test print. */
+export function sampleSale() {
+  return { id: "sample", number: "00000", date: new Date().toISOString(), user: t("Кассир"), customerId: null, lines: [{ name: t("Пример товара"), qty: 2, priceAzn: 12.5 }, { name: t("Другой товар"), qty: 1, priceAzn: 3.2 }], grossAzn: 28.2, discountAzn: 0, totalAzn: 28.2, payments: [{ method: "cash", amountAzn: 28.2 }], paidAzn: 28.2, changeAzn: 1.8, debtAzn: 0 };
 }
 export const printReceipt = (sale) => printHtml(receiptHtml(sale), receiptCss(Number(db.settings.paperWidth) || 80), "Receipt " + sale.number);
 

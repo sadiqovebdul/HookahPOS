@@ -67,13 +67,15 @@ type app struct {
 
 	// extras.go: settings kept outside the database, state of the extra backup folder,
 	// the optional phone (LAN) server and the shutdown request used by the updater.
-	mu          sync.Mutex
-	cfg         config
-	extra       extraStatus
-	mobile      *http.Server
-	mobileErr   string
-	mobileFails map[string]*failBucket
-	quit        chan struct{}
+	mu           sync.Mutex
+	cfg          config
+	extra        extraStatus
+	mobile       *http.Server
+	mobileErr    string
+	mobileTLS    *http.Server
+	mobileTLSErr string
+	mobileFails  map[string]*failBucket
+	quit         chan struct{}
 
 	// restart handling: boot identifies this process; clientSeen is set when a browser window talks to it
 	boot       string

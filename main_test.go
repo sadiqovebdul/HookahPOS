@@ -3,9 +3,11 @@ package main
 import (
 	"archive/zip"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -525,6 +527,7 @@ func TestExtraBackupFolder(t *testing.T) {
 
 func TestPhoneServer(t *testing.T) {
 	mobileListen = "127.0.0.1:0"
+	mobileTLSListen = "127.0.0.1:0"
 	a, h := newTestApp(t)
 	seedOne(t, h)
 	hj := map[string]string{"Content-Type": "application/json"}
@@ -605,6 +608,98 @@ func TestPhoneServer(t *testing.T) {
 	do(h, "POST", "/api/mobile", `{"enabled":false}`, hj)
 	if _, err := http.Get("http://" + addr + "/"); err == nil {
 		t.Fatal("port must be closed after disabling")
+	}
+}
+
+func TestPhoneInventory(t *testing.T) {
+	mobileListen = "127.0.0.1:0"
+	mobileTLSListen = "127.0.0.1:0"
+	a, h := newTestApp(t)
+	seedOne(t, h)
+	hj := map[string]string{"Content-Type": "application/json"}
+	rec := do(h, "POST", "/api/mobile", `{"enabled":true}`, hj)
+	if rec.Code != 200 {
+		t.Fatalf("enable: %d %s", rec.Code, rec.Body.String())
+	}
+	t.Cleanup(a.stopMobile)
+	var info struct {
+		Token      string   `json:"token"`
+		SecureUrls []string `json:"secureUrls"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &info)
+	a.mu.Lock()
+	addr := a.mobile.Addr
+	tlsSrv := a.mobileTLS
+	a.mu.Unlock()
+	if tlsSrv == nil {
+		t.Fatalf("https phone port did not start: %s", a.mobileTLSErr)
+	}
+	send := func(base string, cl *http.Client, method, path, token, body string) (int, string) {
+		req, _ := http.NewRequest(method, base+path, strings.NewReader(body))
+		if token != "" {
+			req.Header.Set("X-Token", token)
+		}
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err := cl.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	plain := "http://" + addr
+	if code, _ := send(plain, http.DefaultClient, "POST", "/m/inventory", "", `{"counts":{"p1":3}}`); code != 403 {
+		t.Fatalf("no token must be refused: %d", code)
+	}
+	for _, bad := range []string{`{"counts":{"p1":-1}}`, `{"counts":{"a b":1}}`, `{"counts":{"p1":99999999}}`, `not json`} {
+		if code, _ := send(plain, http.DefaultClient, "POST", "/m/inventory", info.Token, bad); code != 400 {
+			t.Fatalf("%s must be 400, got %d", bad, code)
+		}
+	}
+	if code, body := send(plain, http.DefaultClient, "POST", "/m/inventory", info.Token, `{"counts":{"p1":3,"p-2":0},"device":"Pixel"}`); code != 200 || !strings.Contains(body, `"n":2`) {
+		t.Fatalf("save: %d %s", code, body)
+	}
+	if code, body := send(plain, http.DefaultClient, "GET", "/m/inventory", info.Token, ""); code != 200 || !strings.Contains(body, `"p1":3`) {
+		t.Fatalf("phone read: %d %s", code, body)
+	}
+	// the desktop reads them and clears after applying
+	if rec := do(h, "GET", "/api/phone-inventory", "", nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"p-2":0`) || !strings.Contains(rec.Body.String(), "Pixel") {
+		t.Fatalf("desktop read: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", "/api/phone-inventory", `{"clear":true}`, hj); rec.Code != 200 || strings.Contains(rec.Body.String(), `"p1"`) {
+		t.Fatalf("clear: %d %s", rec.Code, rec.Body.String())
+	}
+	// the camera page and the same endpoints work over HTTPS with the self-signed certificate
+	cl := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	secure := "https://" + tlsSrv.Addr
+	if code, body := send(secure, cl, "GET", "/inv", "", ""); code != 200 || !strings.Contains(body, "<html") {
+		t.Fatalf("inventory page over https: %d", code)
+	}
+	if code, _ := send(secure, cl, "POST", "/m/inventory", info.Token, `{"counts":{"p1":7}}`); code != 200 {
+		t.Fatalf("https save: %d", code)
+	}
+	if got := a.loadPhoneInv().Counts["p1"]; got != 7 {
+		t.Fatalf("https count not stored: %d", got)
+	}
+	// the certificate is reused between restarts, and the desktop API is not on the phone port
+	c1, err := a.phoneCert()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, _ := a.phoneCert()
+	if string(c1.Certificate[0]) != string(c2.Certificate[0]) {
+		t.Fatal("certificate must be kept between starts")
+	}
+	if code, _ := send(secure, cl, "GET", "/api/phone-inventory", info.Token, ""); code != 404 {
+		t.Fatalf("desktop API must not be on the phone port: %d", code)
+	}
+	// disabled -> refuses even with the old token
+	do(h, "POST", "/api/mobile", `{"enabled":false}`, hj)
+	if _, err := cl.Get(secure + "/inv"); err == nil {
+		t.Fatal("https port must be closed after disabling")
 	}
 }
 

@@ -9,6 +9,8 @@ import * as license from "../license.js";
 import * as updates from "../updates.js";
 import { iconSend, iconChat } from "../icons.js";
 import * as appwin from "../appwindow.js";
+import { receiptHtml, receiptCss, sampleSale, printHtml } from "../print.js";
+import { loadImage, monoCanvas } from "../logo.js";
 
 const J = { "Content-Type": "application/json" };
 const post = (url, body = {}) => fetch(url, { method: "POST", headers: J, body: JSON.stringify(body) }).then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j })));
@@ -24,7 +26,7 @@ let tgChats = []; // chats found for the bot
 let wa = { tokenSet: false, phoneId: "", to: "", template: "", lang: "ru", configured: false }; // WhatsApp Business API settings (the token never comes back)
 
 export function extraHtml() {
-  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xTelegram" style="grid-column:1/-1"></section><section class="panel pad" id="xWhatsapp" style="grid-column:1/-1"></section><section class="panel pad" id="xDaily" style="grid-column:1/-1"></section><section class="panel pad" id="xCheck" style="grid-column:1/-1"></section><section class="panel pad" id="xWindow" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
+  return `<section class="panel pad" id="xLicense" style="grid-column:1/-1"></section><section class="panel pad" id="xTelegram" style="grid-column:1/-1"></section><section class="panel pad" id="xWhatsapp" style="grid-column:1/-1"></section><section class="panel pad" id="xPrint" style="grid-column:1/-1"></section><section class="panel pad" id="xDaily" style="grid-column:1/-1"></section><section class="panel pad" id="xCheck" style="grid-column:1/-1"></section><section class="panel pad" id="xWindow" style="grid-column:1/-1"></section><section class="panel pad" id="xBackup"></section><section class="panel pad" id="xMobile"></section><section class="panel pad" id="xUpdate" style="grid-column:1/-1"></section>`;
 }
 
 function backupPanel() {
@@ -100,6 +102,34 @@ ${L("xWaTo", t("Ваш номер для отчётов"), wa.to, "+994501234567
 <div class="muted" style="font-size:12px;margin-top:8px">${wa.configured ? "✓ " + esc(t("Настроено")) : esc(t("Не настроено"))}. ${esc(t("Если сообщение обычным текстом не проходит (прошло больше 24 часов с вашего последнего сообщения номеру бизнеса), отчёт уходит через шаблон. Токен хранится только на этом компьютере."))}</div>`;
 }
 
+function drawLogoDraft() {
+  const cv = document.getElementById("xLogoCv");
+  if (!cv || !logoDraft) return;
+  const m = monoCanvas(logoDraft.img, logoDraft.threshold);
+  cv.width = m.width; cv.height = m.height;
+  cv.getContext("2d").drawImage(m, 0, 0);
+}
+let logoDraft = null; // {img, threshold} while a new logo is being adjusted
+function printPanel() {
+  const s = db.settings;
+  const w = Number(s.paperWidth) || 80;
+  const sel = (id, label, cur, opts) => `<div class="field"><label for="${id}">${esc(label)}</label><select id="${id}">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
+  const preview = `<iframe id="xPrevFrame" title="${esc(t("Предпросмотр чека"))}" style="width:${Math.round(w * 3.8)}px;height:430px;border:1px solid var(--line,#ccc);border-radius:8px;background:#fff" srcdoc="${esc(`<!doctype html><meta charset=utf-8><style>${receiptCss(w)}body{margin:8px auto}</style>${receiptHtml(sampleSale())}`)}"></iframe>`;
+  const draft = logoDraft ? `<div style="margin:8px 0"><canvas id="xLogoCv" style="border:1px solid var(--line,#ccc);max-width:100%;background:#fff"></canvas><div class="field" style="max-width:320px"><label>${esc(t("Порог чёрного"))}: <b id="xThrV">${logoDraft.threshold}</b></label><input type="range" id="xThr" min="40" max="230" value="${logoDraft.threshold}"></div><div class="actions"><button class="primary" data-x="logo-save">${esc(t("Сохранить логотип"))}</button><button data-x="logo-cancel">${esc(t("Отмена"))}</button></div></div>` : "";
+  return `<h3 style="margin-top:0">🧾 ${esc(t("Печать чека"))}</h3>
+<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:280px">
+<div class="grid">${sel("xDens", t("Плотность печати"), s.receiptDensity || "bold", [["normal", t("Обычная")], ["bold", t("Жирная")], ["extra", t("Очень жирная")]])}${sel("xFont", t("Размер шрифта"), s.receiptFont || "m", [["s", t("Мелкий")], ["m", t("Обычный")], ["l", t("Крупный")]])}</div>
+<div style="margin:12px 0 4px"><b>${esc(t("Логотип"))}</b> <span class="muted">${esc(t("печатается вверху чека чёрно-белым"))}</span></div>
+${s.receiptLogo && !logoDraft ? `<div style="margin:6px 0"><img src="${esc(s.receiptLogo)}" alt="" style="max-width:220px;border:1px solid var(--line,#ccc);background:#fff;image-rendering:pixelated"></div>` : ""}
+<div class="actions"><button data-x="logo-pick">${esc(s.receiptLogo ? t("Заменить логотип") : t("Загрузить логотип"))}</button>${s.receiptLogo ? `<button data-x="logo-del">${esc(t("Убрать"))}</button>` : ""}<input type="file" id="xLogoFile" accept="image/*" hidden></div>${draft}
+<div style="margin:14px 0 4px"><b>QR</b> <span class="muted">${esc(t("например, ссылка на Instagram или отзывы"))}</span></div>
+<div class="checkrow"><input type="checkbox" id="xQrOn" ${s.receiptQrOn ? "checked" : ""}><label for="xQrOn">${esc(t("Печатать QR-код внизу чека"))}</label></div>
+<div class="grid"><div class="field"><label for="xQr">${esc(t("Ссылка или текст (до 200 символов)"))}</label><input id="xQr" maxlength="200" value="${esc(s.receiptQr || "")}" placeholder="https://instagram.com/…"></div><div class="field"><label for="xQrCap">${esc(t("Подпись под QR"))}</label><input id="xQrCap" maxlength="40" value="${esc(s.receiptQrCaption || "")}"></div></div>
+<div class="actions" style="margin-top:12px"><button class="primary" data-x="print-test">🖨 ${esc(t("Тестовая печать"))}</button></div>
+<p class="muted" style="font-size:12px">${esc(t("Предпросмотр на экране показывает расположение. Насколько тёмной получится печать, зависит от принтера: проверьте тестовой печатью и выберите плотность."))}</p></div>
+<div>${preview}</div></div>`;
+}
+
 function dailyPanel() {
   const s = db.settings;
   return `<h3 style="margin-top:0">🌙 ${esc(t("Итог дня и напоминания"))}</h3><p class="muted" style="margin-top:0">${esc(t("Работает, пока программа открыта на компьютере. Сообщение уходит в Telegram и/или WhatsApp, если они настроены выше."))}</p>
@@ -140,6 +170,8 @@ function paint() {
   set("xLicense", license.panelHtml());
   set("xTelegram", telegramPanel());
   set("xWhatsapp", whatsappPanel());
+  set("xPrint", printPanel());
+  drawLogoDraft();
   set("xDaily", dailyPanel());
   set("xCheck", checkPanel());
   set("xWindow", windowPanel());
@@ -284,6 +316,24 @@ export function mountExtra(root) {
     sysCheck = r.ok && Array.isArray(r.checks) ? { checks: r.checks } : { error: t("Не удалось выполнить проверку") };
     paint();
   });
+  const repaintPrint = () => { const a = document.activeElement?.id; const box = document.getElementById("xPrint"); if (box) box.innerHTML = printPanel(); drawLogoDraft(); if (a) document.getElementById(a)?.focus(); };
+  on(root, "change", "#xDens", (el) => { db.settings.receiptDensity = el.value; touchSettings(); repaintPrint(); });
+  on(root, "change", "#xFont", (el) => { db.settings.receiptFont = el.value; touchSettings(); repaintPrint(); });
+  on(root, "change", "#xQrOn", (el) => { db.settings.receiptQrOn = el.checked; touchSettings(); repaintPrint(); });
+  on(root, "change", "#xQr", (el) => { db.settings.receiptQr = el.value.trim(); touchSettings(); repaintPrint(); if (db.settings.receiptQr && !qrSvg(db.settings.receiptQr)) toast(t("Слишком длинный текст для QR-кода"), "bad"); });
+  on(root, "change", "#xQrCap", (el) => { db.settings.receiptQrCaption = el.value.trim(); touchSettings(); repaintPrint(); });
+  on(root, "click", "[data-x=logo-pick]", () => document.getElementById("xLogoFile")?.click());
+  on(root, "change", "#xLogoFile", async (el) => {
+    const f = el.files?.[0]; el.value = "";
+    if (!f) return;
+    try { logoDraft = { img: await loadImage(f), threshold: 150 }; } catch { return toast(t("Не удалось открыть картинку"), "bad"); }
+    repaintPrint();
+  });
+  on(root, "input", "#xThr", (el) => { if (!logoDraft) return; logoDraft.threshold = Number(el.value); const v = document.getElementById("xThrV"); if (v) v.textContent = el.value; drawLogoDraft(); });
+  on(root, "click", "[data-x=logo-save]", () => { if (!logoDraft) return; db.settings.receiptLogo = monoCanvas(logoDraft.img, logoDraft.threshold).toDataURL("image/png"); logoDraft = null; touchSettings(); audit("receipt_logo", ""); repaintPrint(); });
+  on(root, "click", "[data-x=logo-cancel]", () => { logoDraft = null; repaintPrint(); });
+  on(root, "click", "[data-x=logo-del]", () => { db.settings.receiptLogo = ""; touchSettings(); repaintPrint(); });
+  on(root, "click", "[data-x=print-test]", () => { const w = Number(db.settings.paperWidth) || 80; printHtml(receiptHtml(sampleSale()), receiptCss(w), "Test receipt"); });
   on(root, "change", "#xDayOn", (el) => { db.settings.dailySummaryOn = el.checked; touchSettings(); });
   on(root, "change", "#xDayTime", (el) => { db.settings.dailySummaryTime = el.value || "22:00"; db.settings.dailySummaryLast = ""; touchSettings(); });
   on(root, "change", "#xLongOn", (el) => { db.settings.longShiftRemind = el.checked; touchSettings(); });

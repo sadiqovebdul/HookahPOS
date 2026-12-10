@@ -1,7 +1,7 @@
 // Users, roles and the admin override. Secrets are PBKDF2-hashed; the salted SHA-256
 // of the old versions is accepted once and silently upgraded on first successful login.
 import { db, put, touchSettings } from "./store.js";
-import { uid, esc, nowIso } from "./util.js";
+import { uid, esc, nowIso, num } from "./util.js";
 import { t } from "./i18n.js";
 import { modal, promptBox, toast, blockScreen, unblock } from "./ui.js";
 
@@ -131,17 +131,21 @@ export async function userDialog(user) {
   return modal({
     title: isNew ? t("Новый пользователь") : t("Пользователь: {n}", { n: u.name }),
     size: "narrow",
-    body: `<div class="grid"><div class="field"><label>${esc(t("Имя"))}</label><input id="uName" value="${esc(u.name)}"></div><div class="field"><label>${esc(t("Роль"))}</label><select id="uRole"><option value="admin" ${u.role === "admin" ? "selected" : ""}>${esc(t("Администратор"))}</option><option value="cashier" ${u.role === "cashier" ? "selected" : ""}>${esc(t("Кассир"))}</option></select></div><div class="field"><label>${esc(isNew ? t("Пароль или PIN (мин. 4 символа)") : t("Новый пароль или PIN (пусто = не менять)"))}</label><input id="uSecret" type="password" autocomplete="new-password"></div></div>`,
+    body: `<div class="grid"><div class="field"><label>${esc(t("Имя"))}</label><input id="uName" value="${esc(u.name)}"></div><div class="field"><label>${esc(t("Роль"))}</label><select id="uRole"><option value="admin" ${u.role === "admin" ? "selected" : ""}>${esc(t("Администратор"))}</option><option value="cashier" ${u.role === "cashier" ? "selected" : ""}>${esc(t("Кассир"))}</option></select></div><div class="field"><label>${esc(t("Ставка за смену, AZN"))}</label><input id="uRate" inputmode="decimal" value="${u.salaryShift || ""}" placeholder="0"></div><div class="field"><label>${esc(t("Процент с продаж, %"))}</label><input id="uPct" inputmode="decimal" value="${u.salaryPct || ""}" placeholder="0"></div><div class="field"><label>${esc(isNew ? t("Пароль или PIN (мин. 4 символа)") : t("Новый пароль или PIN (пусто = не менять)"))}</label><input id="uSecret" type="password" autocomplete="new-password"></div></div>`,
     onOk: async (box) => {
       const name = box.querySelector("#uName").value.trim();
       const role = box.querySelector("#uRole").value;
       const secret = box.querySelector("#uSecret").value;
+      const rate = num(box.querySelector("#uRate").value || 0), pct = num(box.querySelector("#uPct").value || 0);
       if (!name) return toast(t("Укажите имя"), "bad"), false;
+      if (!(rate >= 0) || !(pct >= 0) || pct > 100) return toast(t("Ставка не может быть отрицательной, процент — от 0 до 100"), "bad"), false;
       if ((isNew || secret) && secret.length < 4) return toast(t("Минимум 4 символа"), "bad"), false;
       if (users().some((x) => x.id !== u.id && x.name.toLowerCase() === name.toLowerCase())) return toast(t("Такое имя уже есть"), "bad"), false;
       if (!isNew && u.role === "admin" && role !== "admin" && users().filter((x) => x.role === "admin").length === 1) return toast(t("Нельзя убрать последнего администратора"), "bad"), false;
       u.name = name;
       u.role = role;
+      u.salaryShift = rate || 0;
+      u.salaryPct = pct || 0;
       if (secret) Object.assign(u, await makeSecret(secret));
       delete u.legacy;
       if (isNew) db.settings.users.push(u);

@@ -536,3 +536,31 @@ test("a receipt whose debt was already paid cannot be voided (would leave the sh
   const s2 = D.createSale({ lines: [{ productId: "a", qty: 1 }], tender: {}, customerId: "c1" }).sale; // 12.5 more
   assert.ok(D.voidSale(s2, "t", "x").sale); // payments (25) still covered by sale 1 (25)
 });
+
+test("payroll: rate per shift + percent of net sales, refunds reduce the base, voided receipts do not count", () => {
+  fresh();
+  db.settings.users = ([{ id: "u1", name: "Али", role: "cashier", salaryShift: 30, salaryPct: 5 }, { id: "u2", name: "Лейла", role: "cashier", salaryShift: 0, salaryPct: 10 }, { id: "u3", name: "Босс", role: "admin" }]);
+  D.openShift(0, "Али");
+  const s1 = D.createSale({ lines: [{ productId: "a", qty: 4 }], tender: { cash: 100 }, user: "Али" }).sale; // 50
+  const s2 = D.createSale({ lines: [{ productId: "a", qty: 1 }], tender: { cash: 20 }, user: "Али" }).sale; // 12.5
+  D.voidSale(s2, "t", "Али");
+  D.createReturn(s1, [{ productId: "a", qty: 1 }], { method: "cash", user: "Босс" }); // refund 12.5, attributed to Али
+  D.closeShift(D.currentShift(), 0, "", "Али");
+  D.openShift(0, "Лейла");
+  D.createSale({ lines: [{ productId: "b", qty: 2 }], tender: { cash: 100 }, user: "Лейла" });
+  const r = D.payrollReport(new Date(2000, 0, 1), new Date(2100, 0, 1));
+  const ali = r.rows.find((x) => x.name === "Али"), leyla = r.rows.find((x) => x.name === "Лейла");
+  assert.equal(ali.shifts, 1);
+  assert.equal(ali.checks, 1);
+  assert.equal(ali.net, 37.5); // 50 − 12.5 refund; the voided 12.5 is ignored
+  assert.equal(ali.shiftPay, 30);
+  assert.equal(ali.pctPay, 1.88); // 5% of 37.50 = 1.875 → 1.88
+  assert.equal(ali.total, 31.88);
+  assert.equal(leyla.shifts, 1);
+  assert.equal(leyla.shiftPay, 0);
+  assert.equal(leyla.pctPay, 0.02);
+  assert.ok(!r.rows.some((x) => x.name === "Босс"), "people without pay settings and without activity are not listed");
+  assert.equal(r.total, ali.total + leyla.total);
+  // period filter
+  assert.equal(D.payrollReport(new Date(2000, 0, 1), new Date(2001, 0, 1)).rows.filter((x) => x.checks).length, 0);
+});

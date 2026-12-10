@@ -5,7 +5,7 @@ import { head, on } from "../ui.js";
 import { register, rerender } from "../router.js";
 import { periodSummaryText, shareReport } from "../reporttext.js";
 import { iconSend, iconChat } from "../icons.js";
-import { previousPeriod, pctChange, periodReport, stockValue, deadStock, debtMap, assortment, isBundle } from "../domain.js";
+import { payrollReport, previousPeriod, pctChange, periodReport, stockValue, deadStock, debtMap, assortment, isBundle } from "../domain.js";
 
 const st = { range: "7d", from: dayKey(), to: dayKey(), tab: "overview", afilter: "all", alimit: 60 };
 
@@ -39,7 +39,7 @@ function daysBetween(from, to) {
 }
 
 const RANGE_OPTS = () => [["today", t("Сегодня")], ["yesterday", t("Вчера")], ["7d", t("7 дней")], ["30d", t("30 дней")], ["month", t("Этот месяц")], ["lastmonth", t("Прошлый месяц")], ["year", t("Этот год")], ["all", t("Всё время")], ["custom", t("Период…")]];
-const tabButtons = () => `<button class="${st.tab === "overview" ? "primary" : ""}" data-rtab="overview">${esc(t("Обзор"))}</button><button class="${st.tab === "assortment" ? "primary" : ""}" data-rtab="assortment">${esc(t("Анализ ассортимента"))}</button>`;
+const tabButtons = () => `<button class="${st.tab === "overview" ? "primary" : ""}" data-rtab="overview">${esc(t("Обзор"))}</button><button class="${st.tab === "assortment" ? "primary" : ""}" data-rtab="assortment">${esc(t("Анализ ассортимента"))}</button><button class="${st.tab === "payroll" ? "primary" : ""}" data-rtab="payroll">${esc(t("Зарплата"))}</button>`;
 const toolbarHtml = () => `<div class="toolbar"><select id="rRange" class="searchbox">${RANGE_OPTS().map(([v, l]) => `<option value="${v}" ${st.range === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${st.range === "custom" ? `<input type="date" id="rFrom" class="searchbox" value="${st.from}"><input type="date" id="rTo" class="searchbox" value="${st.to}">` : ""}</div>`;
 
 const FLAG_INFO = () => ({
@@ -69,7 +69,18 @@ ${toolbarHtml()}
 <div class="muted" style="font-size:12px;margin-top:10px">${esc(t("«Хватит на» — сколько дней хватит остатка при средних продажах за выбранный период. Товары из наборов учитываются по тому, что реально ушло со склада. Прибыль набора записана на сам набор."))}</div>`;
 }
 
+function payrollView() {
+  const [from, to] = rangeFor(st.range, st.from, st.to);
+  const p = payrollReport(from, to);
+  const body = p.rows.length ? p.rows.map((r) => `<tr><td><b>${esc(r.name)}</b>${r.configured ? "" : ` <span class="muted" style="font-size:11px">${esc(t("ставка не задана"))}</span>`}</td><td class="num">${r.shifts}</td><td class="num">${r.checks}</td><td class="num">${esc(money(r.net))}</td><td class="num">${esc(money(r.shiftPay))}${r.rate ? `<div class="muted" style="font-size:11px">${esc(money(r.rate))} × ${r.shifts}</div>` : ""}</td><td class="num">${esc(money(r.pctPay))}${r.pct ? `<div class="muted" style="font-size:11px">${fmtNum(r.pct, 2)}%</div>` : ""}</td><td class="num"><b>${esc(money(r.total))}</b></td></tr>`).join("") : `<tr><td colspan="7" class="empty">${esc(t("Нет данных за период. Задайте ставку и процент в Настройки → Пользователи."))}</td></tr>`;
+  return `${head(t("Зарплата"), `${fmtDate(from)} — ${fmtDate(new Date(to.getTime() - 1))}`, `${tabButtons()}<button data-act="pexport">⇩ ${esc(t("Экспорт CSV"))}</button>`)}
+${toolbarHtml()}
+<div class="panel tablewrap"><table><thead><tr><th>${esc(t("Сотрудник"))}</th><th class="num">${esc(t("Смен"))}</th><th class="num">${esc(t("Чеков"))}</th><th class="num">${esc(t("Продажи (чистые)"))}</th><th class="num">${esc(t("За смены"))}</th><th class="num">${esc(t("С продаж"))}</th><th class="num">${esc(t("К выплате"))}</th></tr></thead><tbody>${body}</tbody>${p.rows.length ? `<tfoot><tr><td colspan="6"><b>${esc(t("Итого к выплате"))}</b></td><td class="num"><b>${esc(money(p.total))}</b></td></tr></tfoot>` : ""}</table></div>
+<div class="muted" style="font-size:12px;margin-top:10px">${esc(t("Смена засчитывается тому, кто её открыл. Продажи — чеки сотрудника без аннулированных, за вычетом возвратов по его чекам, выплаченных в этом периоде. Сотрудники сопоставляются по имени: если переименовать человека, старые чеки останутся на старом имени."))}</div>`;
+}
+
 function render() {
+  if (st.tab === "payroll") return payrollView();
   return st.tab === "assortment" ? assortmentView() : overviewView();
 }
 
@@ -128,6 +139,11 @@ function mount(root) {
   on(root, "click", "[data-rtab]", (el) => { st.tab = el.dataset.rtab; rerender(); });
   on(root, "click", "[data-af]", (el) => { st.afilter = el.dataset.af; st.alimit = 60; rerender(); });
   on(root, "click", "[data-act=amore]", () => { st.alimit += 100; rerender(); });
+  on(root, "click", "[data-act=pexport]", () => {
+    const [from, to] = rangeFor(st.range, st.from, st.to);
+    const p = payrollReport(from, to);
+    download(`HookahPOS_payroll_${dayKey(from)}_${dayKey(new Date(to.getTime() - 1))}.csv`, toCsv([[t("Сотрудник"), t("Смен"), t("Чеков"), t("Продажи (чистые)"), t("Ставка за смену, AZN"), t("Процент с продаж, %"), t("За смены"), t("С продаж"), t("К выплате")], ...p.rows.map((r) => [r.name, r.shifts, r.checks, r.net, r.rate, r.pct, r.shiftPay, r.pctPay, r.total]), [t("Итого к выплате"), "", "", "", "", "", "", "", p.total]]));
+  });
   on(root, "click", "[data-act=aexport]", () => {
     const [from, to] = rangeFor(st.range, st.from, st.to);
     const a = assortment(from, to);

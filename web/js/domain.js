@@ -879,3 +879,48 @@ export function shiftOpenHours(shift, now = new Date()) {
   if (!shift || shift.closedAt) return 0;
   return Math.max(0, (now.getTime() - new Date(shift.openedAt).getTime()) / 3600000);
 }
+
+/* ---------------- payroll ---------------- */
+/**
+ * Pay per seller for [from, to): fixed rate per shift (shifts they opened in the period) + percent of net sales.
+ * Net sales of a person = receipts they rang up in the period (not voided) minus refunds paid in the period for those receipts.
+ * People are matched by name (that is how receipts and shifts store them).
+ */
+export function payrollReport(from, to) {
+  const rows = new Map();
+  const row = (name) => {
+    if (!rows.has(name)) rows.set(name, { name, shifts: 0, checks: 0, salesC: 0, refundsC: 0, rate: 0, pct: 0, configured: false });
+    return rows.get(name);
+  };
+  for (const u of db.settings.users || []) {
+    const r = row(u.name);
+    r.rate = Math.max(0, Number(u.salaryShift) || 0);
+    r.pct = Math.max(0, Number(u.salaryPct) || 0);
+    r.configured = r.rate > 0 || r.pct > 0;
+  }
+  const f = from.getTime(), tt = to.getTime();
+  const inRange = (iso) => { const x = new Date(iso).getTime(); return x >= f && x < tt; };
+  for (const sh of db.shifts) if (sh.openedBy && inRange(sh.openedAt)) row(sh.openedBy).shifts++;
+  const sellerOf = new Map();
+  for (const s of db.sales) {
+    sellerOf.set(s.id, s.user || "—");
+    if (s.voided || !inRange(s.date)) continue;
+    const r = row(s.user || "—");
+    r.checks++;
+    r.salesC += cents(s.totalAzn);
+  }
+  for (const rt of db.returns) {
+    if (!inRange(rt.date)) continue;
+    row(sellerOf.get(rt.saleId) || "—").refundsC += cents(rt.refundAzn);
+  }
+  const out = [];
+  for (const r of rows.values()) {
+    if (!r.configured && !r.shifts && !r.checks && !r.refundsC) continue;
+    const netC = r.salesC - r.refundsC;
+    const pctPayC = Math.round((Math.max(0, netC) * r.pct) / 100);
+    const shiftPayC = Math.round(r.shifts * r.rate * 100);
+    out.push({ name: r.name, shifts: r.shifts, checks: r.checks, sales: r.salesC / 100, refunds: r.refundsC / 100, net: netC / 100, rate: r.rate, pct: r.pct, shiftPay: shiftPayC / 100, pctPay: pctPayC / 100, total: (shiftPayC + pctPayC) / 100, configured: r.configured });
+  }
+  out.sort((a, b) => b.total - a.total || b.net - a.net);
+  return { rows: out, total: out.reduce((a, r) => a + cents(r.total), 0) / 100 };
+}
