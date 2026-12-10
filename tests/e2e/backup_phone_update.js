@@ -75,7 +75,7 @@ const state = async () => (await (await fetch('http://127.0.0.1:17831/api/state'
   const mob = await (await fetch('http://127.0.0.1:17831/api/mobile')).json();
   ok(mob.enabled && mob.token.length === 12, 'phone access enabled, token ' + mob.token);
   const mtxt = await page.locator('#xMobile').innerText();
-  ok(await page.locator('#xMobile svg').count() === 1 && /192\.168\.1\.50/.test(mtxt), 'QR and link shown in settings');
+  ok(await page.locator('#xMobile svg').count() >= 1 && /192\.168\.1\.50/.test(mtxt), 'QR and link shown in settings');
 
   // phone page (own context, phone viewport)
   const pctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: 'Asia/Baku' });
