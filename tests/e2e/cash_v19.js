@@ -132,7 +132,7 @@ const TOK = '123456789:AAEabcdefghijklmnopqrstuvwxyz_12345';
   ok(!/[А-Яа-я]/.test(en), 'new settings panels have no Russian left in EN');
   await page.click('[data-lang="ru"]').catch(() => {});
   // receipts are printed bold
-  ok(/font:700/.test(await (await fetch('http://127.0.0.1:17831/js/print.js')).text()), 'receipt text is bold');
+  ok(/font:700/.test(await page.evaluate(async () => (await import('/js/print.js')).receiptCss(80))), 'receipt text is bold (default density)');
 
   // the program stops while the window is open: warning bar; reopening the window shows the friendly page; restart reconnects
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(500);
