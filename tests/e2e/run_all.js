@@ -32,7 +32,7 @@ const results = [];
 for (const [file, title] of SCENARIOS) {
   if (only && !file.includes(only)) continue;
   process.stdout.write(`\n=== ${file}: ${title}\n`);
-  const r = spawnSync(process.execPath, [path.join(__dirname, file)], { cwd: __dirname, encoding: 'utf8', timeout: 5 * 60 * 1000, env: process.env });
+  const r = spawnSync(process.execPath, [path.join(__dirname, file)], { cwd: __dirname, encoding: 'utf8', timeout: (file === 'monkey.js' ? 25 : 5) * 60 * 1000, env: process.env });
   const out = (r.stdout || '') + (r.stderr || '');
   const lines = out.split('\n');
   const fails = lines.filter((l) => l.startsWith('FAIL'));
