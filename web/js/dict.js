@@ -869,8 +869,8 @@ export const DICT = {
   "The link is outdated or turned off. Open a new link from the till settings."
  ],
  "Ссылка — это ключ: не отправляйте её посторонним. «Новая ссылка» отключает старую. С телефона данные магазина изменить нельзя: инвентаризация лишь отправляет подсчёт, а применяете его вы на компьютере.": [
-  "Link açardır: kənar şəxslərə göndərməyin. «Yeni link» köhnəsini söndürür. Səhifə yalnız məlumatı göstərir, telefondan dəyişmək olmaz.",
-  "The link is a key: do not send it to strangers. “New link” turns the old one off. The page only shows data; nothing can be changed from the phone."
+  "Link açardır: kənar şəxslərə göndərməyin. «Yeni link» köhnəsini söndürür. Telefondan mağaza məlumatlarını dəyişmək olmaz: inventarizasiya yalnız sayımı göndərir, onu kompüterdə siz tətbiq edirsiniz.",
+  "The link is a key: do not send it to strangers. “New link” turns the old one off. Shop data cannot be changed from the phone: stocktake only sends a count, and you apply it on the computer."
  ],
  "Текущая смена": [
   "Cari növbə",
@@ -3307,5 +3307,281 @@ export const DICT = {
  "− Расходы и изъятия": [
   "− Xərclər və çıxarışlar",
   "− Expenses and withdrawals"
+ ],
+ "Браузер предупредит, что сертификат не доверенный (он создан самой программой): нажмите «Дополнительно» → «Всё равно перейти». Это нужно для доступа к камере.": [
+  "Brauzer sertifikatın etibarlı olmadığını xəbərdar edəcək (onu proqramın özü yaradıb): «Ətraflı» → «Yenə də keç» düyməsini basın. Bu, kameraya giriş üçün lazımdır.",
+  "The browser will warn that the certificate is not trusted (the program created it itself): press “Advanced” → “Proceed anyway”. This is needed for camera access."
+ ],
+ "Выделено — нажмите Ctrl+C": [
+  "Seçildi — Ctrl+C basın",
+  "Selected — press Ctrl+C"
+ ],
+ "Другой товар": [
+  "Digər məhsul",
+  "Another item"
+ ],
+ "Жирная": [
+  "Qalın",
+  "Bold"
+ ],
+ "За смены": [
+  "Növbələr üzrə",
+  "For shifts"
+ ],
+ "Загружено {n} поз. с телефона — проверьте разницу и нажмите «Применить»": [
+  "Telefondan {n} mövq. yükləndi — fərqi yoxlayın və «Tətbiq et» düyməsini basın",
+  "Loaded {n} items from the phone — check the difference and press “Apply”"
+ ],
+ "Загружено {n} поз., пропущено {s} (товара уже нет)": [
+  "{n} mövq. yükləndi, {s} atlandı (məhsul artıq yoxdur)",
+  "Loaded {n} items, skipped {s} (the product no longer exists)"
+ ],
+ "Загрузить логотип": [
+  "Loqo yüklə",
+  "Upload logo"
+ ],
+ "Загрузить с телефона": [
+  "Telefondan yüklə",
+  "Load from phone"
+ ],
+ "Заменить логотип": [
+  "Loqonu dəyiş",
+  "Replace logo"
+ ],
+ "Зарплата": [
+  "Maaş",
+  "Payroll"
+ ],
+ "Защищённый порт для камеры не запустился": [
+  "Kamera üçün təhlükəsiz port işə düşmədi",
+  "The secure port for the camera did not start"
+ ],
+ "Инвентаризация с телефона": [
+  "Telefondan inventarizasiya",
+  "Stocktake from a phone"
+ ],
+ "Итого к выплате": [
+  "Ödənilməli cəmi",
+  "Total payable"
+ ],
+ "К выплате": [
+  "Ödənilməli",
+  "Payable"
+ ],
+ "Камера работает только по защищённой ссылке (https://…). Откройте ссылку «с камерой» из настроек кассы и подтвердите предупреждение браузера.": [
+  "Kamera yalnız təhlükəsiz (https://…) linklə işləyir. Kassa parametrlərindən «kameralı» linki açın və brauzerin xəbərdarlığını təsdiqləyin.",
+  "The camera only works over a secure link (https://…). Open the “with camera” link from the till settings and confirm the browser warning."
+ ],
+ "Крупный": [
+  "Böyük",
+  "Large"
+ ],
+ "Мелкий": [
+  "Kiçik",
+  "Small"
+ ],
+ "Обычный": [
+  "Normal",
+  "Normal"
+ ],
+ "Обычная": [
+  "Normal",
+  "Normal"
+ ],
+ "Лицензия не активна": [
+  "Lisenziya aktiv deyil",
+  "The license is not active"
+ ],
+ "Логотип": [
+  "Loqo",
+  "Logo"
+ ],
+ "На компьютере уже есть введённые количества. Значения с телефона заменят совпадающие товары. Продолжить?": [
+  "Kompüterdə artıq daxil edilmiş say var. Telefondakı dəyərlər üst-üstə düşən məhsulları əvəz edəcək. Davam edək?",
+  "There are already counts entered on the computer. Values from the phone will replace matching items. Continue?"
+ ],
+ "Не удалось открыть картинку": [
+  "Şəkli açmaq mümkün olmadı",
+  "Could not open the image"
+ ],
+ "Не удалось собрать отчёт": [
+  "Hesabatı toplamaq mümkün olmadı",
+  "Could not build the report"
+ ],
+ "Нет данных за период. Задайте ставку и процент в Настройки → Пользователи.": [
+  "Dövr üçün məlumat yoxdur. Dərəcəni və faizi Parametrlər → İstifadəçilər bölməsində təyin edin.",
+  "No data for the period. Set the rate and percentage in Settings → Users."
+ ],
+ "Нет доступа к камере. Разрешите её в настройках браузера.": [
+  "Kameraya giriş yoxdur. Brauzer parametrlərində icazə verin.",
+  "No access to the camera. Allow it in the browser settings."
+ ],
+ "Отбросить": [
+  "Ləğv et",
+  "Discard"
+ ],
+ "Отбросить подсчёт с телефона?": [
+  "Telefondan gələn sayım ləğv edilsin?",
+  "Discard the count from the phone?"
+ ],
+ "Отправить на компьютер": [
+  "Kompüterə göndər",
+  "Send to computer"
+ ],
+ "Отправлено на компьютер: {n} поз. Откройте «Товары → Инвентаризация» и нажмите «Загрузить с телефона».": [
+  "Kompüterə göndərildi: {n} mövq. «Məhsullar → İnventarizasiya» bölməsini açın və «Telefondan yüklə» düyməsini basın.",
+  "Sent to the computer: {n} items. Open “Products → Stocktake” and press “Load from phone”."
+ ],
+ "Отчёт для поддержки": [
+  "Dəstək üçün hesabat",
+  "Support report"
+ ],
+ "Отчёт не содержит продаж, клиентов и паролей. Скопируйте его и отправьте в поддержку.": [
+  "Hesabatda satışlar, müştərilər və parollar yoxdur. Onu kopyalayıb dəstək xidmətinə göndərin.",
+  "The report contains no sales, customers or passwords. Copy it and send it to support."
+ ],
+ "Отчёт скопирован": [
+  "Hesabat kopyalandı",
+  "Report copied"
+ ],
+ "Очень жирная": [
+  "Çox qalın",
+  "Extra bold"
+ ],
+ "Ошибка": [
+  "Xəta",
+  "Error"
+ ],
+ "Печатать QR-код внизу чека": [
+  "Çekin altında QR-kod çap et",
+  "Print a QR code at the bottom of the receipt"
+ ],
+ "Плотность печати": [
+  "Çap sıxlığı",
+  "Print density"
+ ],
+ "Подпись под QR": [
+  "QR altında yazı",
+  "Caption under the QR"
+ ],
+ "Пока ничего не посчитано": [
+  "Hələ heç nə sayılmayıb",
+  "Nothing counted yet"
+ ],
+ "Порог чёрного": [
+  "Qara həddi",
+  "Black threshold"
+ ],
+ "Предпросмотр на экране показывает расположение. Насколько тёмной получится печать, зависит от принтера: проверьте тестовой печатью и выберите плотность.": [
+  "Ekrandakı önizləmə yerləşməni göstərir. Çapın nə qədər tünd olacağı printerdən asılıdır: test çapı ilə yoxlayın və sıxlığı seçin.",
+  "The on-screen preview shows the layout. How dark the print turns out depends on the printer: check with a test print and pick a density."
+ ],
+ "Предпросмотр чека": [
+  "Çekin önizləməsi",
+  "Receipt preview"
+ ],
+ "Пример товара": [
+  "Nümunə məhsul",
+  "Sample item"
+ ],
+ "Продажи (чистые)": [
+  "Satışlar (xalis)",
+  "Sales (net)"
+ ],
+ "Процент с продаж, %": [
+  "Satışdan faiz, %",
+  "Percentage of sales, %"
+ ],
+ "Размер шрифта": [
+  "Şrift ölçüsü",
+  "Font size"
+ ],
+ "С продаж": [
+  "Satışdan",
+  "From sales"
+ ],
+ "С телефона пришёл подсчёт: {n} поз.": [
+  "Telefondan sayım gəldi: {n} mövq.",
+  "A count came from the phone: {n} items"
+ ],
+ "Сканер штрихкодов (Bluetooth) работает и по обычной ссылке.": [
+  "Barkod skaneri (Bluetooth) adi linklə də işləyir.",
+  "A (Bluetooth) barcode scanner also works over the plain link."
+ ],
+ "Слишком длинный текст для QR-кода": [
+  "QR-kod üçün mətn çox uzundur",
+  "The text is too long for a QR code"
+ ],
+ "Смен": [
+  "Növbə",
+  "Shifts"
+ ],
+ "Смена засчитывается тому, кто её открыл. Продажи — чеки сотрудника без аннулированных, за вычетом возвратов по его чекам, выплаченных в этом периоде. Сотрудники сопоставляются по имени: если переименовать человека, старые чеки останутся на старом имени.": [
+  "Növbə onu açan işçiyə hesablanır. Satışlar — işçinin ləğv edilməmiş çekləri, bu dövrdə ödənilmiş həmin çeklər üzrə qaytarmalar çıxılmaqla. İşçilər ada görə uyğunlaşdırılır: adı dəyişsəniz, köhnə çeklər köhnə adda qalacaq.",
+  "A shift is credited to whoever opened it. Sales are the employee’s receipts without voided ones, minus refunds on their receipts paid out in this period. Employees are matched by name: if you rename someone, old receipts stay under the old name."
+ ],
+ "Со сканером штрихкодов без камеры подойдёт и обычная ссылка с /inv:": [
+  "Kamerasız barkod skaneri ilə /inv əlavə olunmuş adi link də uyğundur:",
+  "With a barcode scanner and no camera, the plain link with /inv also works:"
+ ],
+ "Собираю…": [
+  "Toplayıram…",
+  "Collecting…"
+ ],
+ "Сотрудник": [
+  "İşçi",
+  "Employee"
+ ],
+ "Сохранить в файл": [
+  "Fayla yaz",
+  "Save to file"
+ ],
+ "Сохранить логотип": [
+  "Loqonu saxla",
+  "Save logo"
+ ],
+ "Ссылка или текст (до 200 символов)": [
+  "Link və ya mətn (200 simvola qədər)",
+  "Link or text (up to 200 characters)"
+ ],
+ "Ставка за смену, AZN": [
+  "Növbə üzrə dərəcə, AZN",
+  "Rate per shift, AZN"
+ ],
+ "Ставка не может быть отрицательной, процент — от 0 до 100": [
+  "Dərəcə mənfi ola bilməz, faiz 0-dan 100-ə qədər olmalıdır",
+  "The rate cannot be negative; the percentage must be from 0 to 100"
+ ],
+ "Считайте товар камерой телефона: сканируйте штрихкоды, подсчёт отправится на компьютер, а вы проверите и примените его во вкладке «Инвентаризация».": [
+  "Malı telefon kamerası ilə sayın: barkodları skan edin, sayım kompüterə göndəriləcək, siz isə onu «İnventarizasiya» bölməsində yoxlayıb tətbiq edəcəksiniz.",
+  "Count goods with the phone camera: scan barcodes, the count is sent to the computer, and you review and apply it on the “Stocktake” tab."
+ ],
+ "Тестовая печать": [
+  "Test çapı",
+  "Test print"
+ ],
+ "Штрихкод (сканер или вручную)": [
+  "Barkod (skaner və ya əl ilə)",
+  "Barcode (scanner or manual)"
+ ],
+ "из": [
+  "/",
+  "of"
+ ],
+ "например, ссылка на Instagram или отзывы": [
+  "məsələn, Instagram və ya rəylər linki",
+  "for example, an Instagram or reviews link"
+ ],
+ "печатается вверху чека чёрно-белым": [
+  "çekin yuxarısında ağ-qara çap olunur",
+  "printed at the top of the receipt in black and white"
+ ],
+ "поддержки": [
+  "dəstək",
+  "support"
+ ],
+ "ставка не задана": [
+  "dərəcə təyin edilməyib",
+  "rate not set"
  ]
 };
