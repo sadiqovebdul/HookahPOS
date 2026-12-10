@@ -217,6 +217,7 @@ func (a *app) extraRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/config/backup-dir", a.backupDirHandler)
 	mux.HandleFunc("/api/mobile", a.mobileSettingsHandler)
 	mux.HandleFunc("/api/phone-inventory", a.phoneInvHandler)
+	mux.HandleFunc("/api/support-report", a.supportReportHandler)
 	mux.HandleFunc("/api/update/check", a.updateCheckHandler)
 	mux.HandleFunc("/api/update/releases", a.updateReleasesHandler)
 	mux.HandleFunc("/api/update/install", a.updateInstallHandler)

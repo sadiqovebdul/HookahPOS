@@ -145,13 +145,8 @@ func (a *app) checkWhatsApp() selfCheck {
 	return selfCheck{"whatsapp", "ok", ""}
 }
 
-// selfCheckHandler runs every check (network ones in parallel) and returns them in a fixed order.
-func (a *app) selfCheckHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", "POST")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
+// runSelfChecks runs every check (network ones in parallel) and returns them in a fixed order.
+func (a *app) runSelfChecks() []selfCheck {
 	fns := []func() selfCheck{a.checkDisk, a.checkWrite, a.checkDB, a.checkLicense, a.checkBackupDir, a.checkGitHub, a.checkTelegram, a.checkWhatsApp}
 	out := make([]selfCheck, len(fns))
 	var wg sync.WaitGroup
@@ -163,5 +158,16 @@ func (a *app) selfCheckHandler(w http.ResponseWriter, r *http.Request) {
 		}(i, f)
 	}
 	wg.Wait()
+	return out
+}
+
+// selfCheckHandler runs every check (network ones in parallel) and returns them in a fixed order.
+func (a *app) selfCheckHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	out := a.runSelfChecks()
 	writeJSON(w, http.StatusOK, map[string]any{"checks": out, "version": version, "time": time.Now().Format(time.RFC3339)})
 }

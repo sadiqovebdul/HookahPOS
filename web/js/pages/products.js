@@ -17,6 +17,7 @@ const st = {
   q: "", cat: "*", filter: "all", limit: 100, selected: new Set(),
   recv: { supplierId: "", invoice: "", date: dayKey(), note: "", lines: [], q: "" },
   inv: { counts: new Map(), q: "", cat: "*", limit: 150 },
+  phone: { n: 0, updated: "", device: "", counts: {} }, // counts sent from the phone, waiting for a person to load them
   mvProduct: "",
   woReason: "*",
   orderQty: new Map(),
@@ -189,13 +190,52 @@ function invList() {
     .filter((p) => (st.inv.cat === "*" || (p.category || "") === st.inv.cat) && (!q || norm(`${p.name} ${p.barcode || ""} ${p.sku || ""}`).includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
+/** Counts that a phone sent to the computer (see /inv on the phone server). Checked while the tab is open. */
+async function pollPhoneInv() {
+  if (st.tab !== "inventory" || !document.getElementById("tabBody") || document.hidden) return;
+  try {
+    const r = await fetch("/api/phone-inventory", { cache: "no-store" });
+    if (!r.ok) return;
+    const b = await r.json();
+    const counts = b.counts || {};
+    const n = Object.keys(counts).length;
+    if (n === st.phone.n && (b.updated || "") === st.phone.updated) return;
+    st.phone = { n, updated: b.updated || "", device: b.device || "", counts };
+    redrawBody();
+  } catch {}
+}
+setInterval(pollPhoneInv, 5000);
+
+const phoneBanner = () => st.phone.n
+  ? `<div class="notice" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:220px">📱 ${esc(t("С телефона пришёл подсчёт: {n} поз.", { n: st.phone.n }))} <span class="muted">${esc([st.phone.updated ? fmtDateTime(st.phone.updated) : "", st.phone.device].filter(Boolean).join(" · "))}</span></span><button class="primary" data-act="inv-phone-load">${esc(t("Загрузить с телефона"))}</button><button data-act="inv-phone-drop">${esc(t("Отбросить"))}</button></div>`
+  : "";
+
+async function clearPhoneInv() {
+  try { await fetch("/api/phone-inventory", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true }) }); } catch {}
+  st.phone = { n: 0, updated: "", device: "", counts: {} };
+}
+
+async function loadPhoneInv() {
+  if (st.inv.counts.size && !(await confirmBox(t("На компьютере уже есть введённые количества. Значения с телефона заменят совпадающие товары. Продолжить?")))) return;
+  let used = 0, skipped = 0;
+  for (const [id, c] of Object.entries(st.phone.counts)) {
+    const p = get("products", id);
+    if (!p || isBundle(p)) { skipped++; continue; }
+    st.inv.counts.set(id, String(int(c)));
+    used++;
+  }
+  await clearPhoneInv();
+  toast(skipped ? t("Загружено {n} поз., пропущено {s} (товара уже нет)", { n: used, s: skipped }) : t("Загружено {n} поз. с телефона — проверьте разницу и нажмите «Применить»", { n: used }));
+  rerender();
+}
+
 function inventoryTab() {
   const list = invList();
   const shown = list.slice(0, st.inv.limit);
   const counted = st.inv.counts.size;
   let diffUnits = 0;
   for (const [id, c] of st.inv.counts) diffUnits += int(c) - (get("products", id)?.stock || 0);
-  return `<div class="notice" style="margin-bottom:12px">${esc(t("Считайте товар на полках: сканируйте штрихкод (+1 к посчитанному) или вводите количество вручную. Пустое поле = товар не считался и не изменится. Нажмите «Применить» — расхождения запишутся в журнал."))}</div>
+  return `${phoneBanner()}<div class="notice" style="margin-bottom:12px">${esc(t("Считайте товар на полках: сканируйте штрихкод (+1 к посчитанному) или вводите количество вручную. Пустое поле = товар не считался и не изменится. Нажмите «Применить» — расхождения запишутся в журнал."))}</div>
 <div class="toolbar"><input id="iScan" class="searchbox" style="min-width:280px;height:42px" placeholder="▣  ${esc(t("Сканировать товар (+1)"))}" autocomplete="off"><input id="iq" class="searchbox" placeholder="${esc(t("Фильтр по названию…"))}" value="${esc(st.inv.q)}"><select id="icat" class="searchbox"><option value="*">${esc(t("Все категории"))}</option>${categoryList().map((c) => `<option value="${esc(c)}" ${st.inv.cat === c ? "selected" : ""}>${esc(t(c))}</option>`).join("")}</select><span class="grow"></span><span class="muted">${esc(t("Посчитано"))}: ${counted}</span><button data-act="inv-reset" ${counted ? "" : "disabled"}>${esc(t("Сбросить"))}</button><button class="primary" data-act="inv-apply" ${counted ? "" : "disabled"}>✔ ${esc(t("Применить"))}</button></div>
 <div class="panel tablewrap"><table><thead><tr><th>${esc(t("Товар"))}</th><th>${esc(t("Штрихкод"))}</th><th class="num">${esc(t("В программе"))}</th><th>${esc(t("Посчитано"))}</th><th class="num">${esc(t("Разница"))}</th></tr></thead><tbody>${shown.length ? shown.map((p) => { const c = st.inv.counts.get(p.id); const d = c === undefined || c === "" ? null : int(c) - p.stock; return `<tr id="inv_${p.id}"><td><b>${esc(p.name)}</b></td><td class="mono">${esc(p.barcode || "")}</td><td class="num">${p.stock}</td><td><input class="cell" data-ic="${p.id}" value="${c === undefined ? "" : esc(c)}" style="width:80px"></td><td class="num">${d === null ? "" : `<span class="pill ${d === 0 ? "green" : d < 0 ? "red" : "amber"}">${d > 0 ? "+" : ""}${d}</span>`}</td></tr>`; }).join("") : `<tr><td colspan="5" class="empty">${esc(t("Ничего не найдено"))}</td></tr>`}</tbody></table></div>${list.length > shown.length ? `<div style="text-align:center;margin-top:12px"><button data-act="inv-more">${esc(t("Показать ещё"))} (${list.length - shown.length})</button></div>` : ""}`;
 }
@@ -395,7 +435,8 @@ function keepFocus(fn) {
 }
 
 function mount(root) {
-  on(root, "click", "[data-tab]", (el) => { setTab(el.dataset.tab); rerender(); });
+  on(root, "click", "[data-tab]", (el) => { setTab(el.dataset.tab); rerender(); if (el.dataset.tab === "inventory") pollPhoneInv(); });
+  if (st.tab === "inventory") pollPhoneInv();
   on(root, "click", "[data-act]", async (el) => {
     const a = el.dataset.act;
     if (a === "goto-receive") { setTab("receive"); rerender(); $("#rScan")?.focus(); }
@@ -414,6 +455,8 @@ function mount(root) {
     else if (a === "recv-save") await saveReceipt();
     else if (a === "inv-reset") { if (await confirmBox(t("Сбросить все введённые количества?"))) { st.inv.counts = new Map(); rerender(); } }
     else if (a === "inv-apply") await applyInv();
+    else if (a === "inv-phone-load") await loadPhoneInv();
+    else if (a === "inv-phone-drop") { if (await confirmBox(t("Отбросить подсчёт с телефона?"))) { await clearPhoneInv(); redrawBody(); } }
     else if (a === "inv-more") { st.inv.limit += 200; redrawBody(); }
     else if (a === "wo-new") { if (!(await requireManager(t("списание товара")))) return; const p = await pickProduct({ title: t("Что списать?") }); if (p) { await adjustDialog(p); rerender(); } }
     else if (a === "mv-pick") { const p = await pickProduct({ onlyActive: false }); if (p) { st.mvProduct = p.id; rerender(); } }

@@ -1,5 +1,5 @@
 // Settings panels for: backup copy to a second folder, reports on the phone, program update.
-import { esc } from "../util.js";
+import { esc, download } from "../util.js";
 import { db, touchSettings } from "../store.js";
 import { t, fmtDateTime } from "../i18n.js";
 import { toast, on, confirmBox } from "../ui.js";
@@ -21,6 +21,7 @@ let upd = { state: "idle", msg: "" }; // idle | checking | none | newer | error 
 let current = "";
 let rb = { state: "idle", versions: [], msg: "", min: "" }; // rollback list: idle | loading | list | error
 let tg = { tokenSet: false, chat: "", configured: false }; // Telegram report settings (the token itself never comes back)
+let supportRep = null; // support report: {busy} | {error} | {text}
 let sysCheck = null; // result of "Проверка системы": {busy} | {error} | {checks}
 let tgChats = []; // chats found for the bot
 let wa = { tokenSet: false, phoneId: "", to: "", template: "", lang: "ru", configured: false }; // WhatsApp Business API settings (the token never comes back)
@@ -40,6 +41,15 @@ function backupPanel() {
 <div class="actions" style="margin-top:8px"><button class="primary" data-x="dir-save">${esc(t("Сохранить и проверить"))}</button>${e.dir ? `<button data-x="dir-off">${esc(t("Отключить"))}</button>` : ""}</div>${status}`;
 }
 
+function invBlock(m) {
+  const sec = m.secureUrls || [];
+  const url = sec[0];
+  const plain = (m.urls || [])[0];
+  const head = `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><b>${esc(t("Инвентаризация с телефона"))}</b>`;
+  if (!url) return `${head}${m.secureError ? `<div class="notice warn" style="margin-top:8px">⚠ ${esc(t("Защищённый порт для камеры не запустился"))}: ${esc(m.secureError)}. ${esc(t("Сканер штрихкодов (Bluetooth) работает и по обычной ссылке."))}</div>` : ""}</div>`;
+  return `${head}<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:8px"><div style="background:#fff;padding:4px;border-radius:10px;line-height:0">${qrSvg(url, 140)}</div><div style="flex:1;min-width:200px"><div class="muted" style="font-size:12px">${esc(t("Считайте товар камерой телефона: сканируйте штрихкоды, подсчёт отправится на компьютер, а вы проверите и примените его во вкладке «Инвентаризация»."))}</div><div class="mono" style="word-break:break-all;margin:6px 0;user-select:all">${esc(url)}</div><div class="muted" style="font-size:11.5px">${esc(t("Браузер предупредит, что сертификат не доверенный (он создан самой программой): нажмите «Дополнительно» → «Всё равно перейти». Это нужно для доступа к камере."))}${plain ? ` ${esc(t("Со сканером штрихкодов без камеры подойдёт и обычная ссылка с /inv:"))} <span class="mono" style="user-select:all">${esc(plain.replace("/#", "/inv#"))}</span>` : ""}</div><div class="actions" style="margin-top:8px"><button class="small" data-x="m-copy-inv">${esc(t("Копировать ссылку"))}</button></div></div></div></div>`;
+}
+
 function mobilePanel() {
   const m = mobile || {};
   let body = "";
@@ -49,7 +59,7 @@ function mobilePanel() {
     body = m.error ? `<div class="notice warn" style="margin-top:8px">⚠ ${esc(t("Не удалось включить"))}: ${esc(m.error)}</div>`
       : !url ? `<div class="notice warn" style="margin-top:8px">${esc(t("Не найден адрес компьютера в сети. Подключите компьютер к Wi-Fi магазина."))}</div>`
       : `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:10px"><div style="background:#fff;padding:4px;border-radius:10px;line-height:0">${qrSvg(url, 168)}</div><div style="flex:1;min-width:200px"><div class="muted" style="font-size:12px">${esc(t("Наведите камеру телефона на QR-код или откройте ссылку:"))}</div><div class="mono" style="word-break:break-all;margin:6px 0;user-select:all">${esc(url)}</div>${urls.length > 1 ? `<div class="muted" style="font-size:11.5px">${esc(t("Другие адреса:"))} ${urls.slice(1).map(esc).join(" · ")}</div>` : ""}<div class="actions" style="margin-top:8px"><button class="small" data-x="m-copy">${esc(t("Копировать ссылку"))}</button><button class="small danger" data-x="m-regen">${esc(t("Новая ссылка"))}</button></div></div></div>
-<ul class="muted" style="font-size:12px;margin:10px 0 0;padding-left:18px"><li>${esc(t("Телефон должен быть в той же Wi-Fi сети, что и компьютер с кассой, а касса — запущена."))}</li><li>${esc(t("Если Windows спросит про брандмауэр — выберите «Разрешить доступ» для частной сети."))}</li><li>${esc(t("Ссылка — это ключ: не отправляйте её посторонним. «Новая ссылка» отключает старую. Сайт только показывает данные, изменить их с телефона нельзя."))}</li></ul>`;
+<ul class="muted" style="font-size:12px;margin:10px 0 0;padding-left:18px"><li>${esc(t("Телефон должен быть в той же Wi-Fi сети, что и компьютер с кассой, а касса — запущена."))}</li><li>${esc(t("Если Windows спросит про брандмауэр — выберите «Разрешить доступ» для частной сети."))}</li><li>${esc(t("Ссылка — это ключ: не отправляйте её посторонним. «Новая ссылка» отключает старую. С телефона данные магазина изменить нельзя: инвентаризация лишь отправляет подсчёт, а применяете его вы на компьютере."))}</li></ul>${invBlock(m)}`;
   }
   return `<h3 style="margin-top:0">${esc(t("Отчёты на телефоне"))}</h3><p class="muted" style="margin-top:0">${esc(t("Смотрите выручку, прибыль, смену, долги и остатки с телефона, пока вы в магазине (в Wi-Fi магазина)."))}</p>
 <div class="checkrow"><input type="checkbox" id="xMob" ${m.enabled ? "checked" : ""}><label for="xMob">${esc(t("Включить доступ с телефона"))}</label></div>${body}`;
@@ -151,11 +161,35 @@ function checkDetail(c) {
   }
   return c.detail || "";
 }
+function clientFacts() {
+  const mq = (q) => { try { return matchMedia(q).matches; } catch { return false; } };
+  let ls = false;
+  try { localStorage.setItem("hp_t", "1"); localStorage.removeItem("hp_t"); ls = true; } catch {}
+  const wco = navigator.windowControlsOverlay;
+  return [
+    "\n-- Окно программы (браузер) --",
+    `Браузер: ${navigator.userAgent}`,
+    `Язык интерфейса: ${document.documentElement.lang}; язык браузера: ${navigator.language}; часовой пояс: ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+    `Экран: ${screen.width}x${screen.height}, окно ${innerWidth}x${innerHeight}, масштаб ${devicePixelRatio}`,
+    `Режим окна: standalone=${mq("(display-mode: standalone)")}, window-controls-overlay=${mq("(display-mode: window-controls-overlay)")}, minimal-ui=${mq("(display-mode: minimal-ui)")}, объединённая планка=${appwin.isMerged()}`,
+    `windowControlsOverlay: ${wco ? `есть, видна=${wco.visible}` : "нет"}`,
+    `Онлайн: ${navigator.onLine}; защищённый контекст: ${isSecureContext}; хранилище браузера: ${ls}; служебный скрипт: ${navigator.serviceWorker?.controller ? "работает" : "нет"}`,
+    `Данные в памяти: товаров ${db.products.length}, продаж ${db.sales.length}, клиентов ${db.customers.length}`,
+  ].join("\n");
+}
+
+function supportBlock() {
+  if (!supportRep) return "";
+  if (supportRep.busy) return "";
+  if (supportRep.error) return `<div class="notice bad" style="margin-top:10px">${esc(supportRep.error)}</div>`;
+  return `<div style="margin-top:12px"><p class="muted" style="margin:0 0 6px">${esc(t("Отчёт не содержит продаж, клиентов и паролей. Скопируйте его и отправьте в поддержку."))}</p><textarea id="xSupportText" readonly rows="12" style="width:100%;font:12px/1.35 ui-monospace,Consolas,monospace;white-space:pre">${esc(supportRep.text)}</textarea><div class="actions" style="margin-top:8px"><button class="primary" data-x="support-copy">${esc(t("Копировать"))}</button><button data-x="support-save">${esc(t("Сохранить в файл"))}</button><a style="align-self:center;padding:0 6px" href="https://wa.me/994553292530" target="_blank" rel="noopener noreferrer">WhatsApp ${esc(t("поддержки"))}</a></div></div>`;
+}
+
 function checkPanel() {
   const body = !sysCheck || sysCheck.busy ? "" : sysCheck.error
     ? `<div class="notice bad">${esc(sysCheck.error)}</div>`
     : `<div class="tablewrap"><table><tbody>${sysCheck.checks.map((c) => `<tr><td style="width:26px">${{ ok: "✅", warn: "⚠️", bad: "❌", skip: "➖" }[c.status] || ""}</td><td>${esc(CHECK_LABEL()[c.id] || c.id)}</td><td class="muted">${c.status === "skip" ? esc(t("не настроено")) : esc(checkDetail(c))}</td></tr>`).join("")}</tbody></table></div>`;
-  return `<h3 style="margin-top:0">🩺 ${esc(t("Проверка системы"))}</h3><p class="muted" style="margin-top:0">${esc(t("Проверяет диск, запись данных, базу, лицензию и связь с интернет-сервисами. Пригодится перед звонком в поддержку."))}</p><div class="actions"><button class="primary" data-x="syscheck" ${sysCheck?.busy ? "disabled" : ""}>${esc(sysCheck?.busy ? t("Проверяю…") : t("Проверить"))}</button></div>${body}`;
+  return `<h3 style="margin-top:0">🩺 ${esc(t("Проверка системы"))}</h3><p class="muted" style="margin-top:0">${esc(t("Проверяет диск, запись данных, базу, лицензию и связь с интернет-сервисами. Пригодится перед звонком в поддержку."))}</p><div class="actions"><button class="primary" data-x="syscheck" ${sysCheck?.busy ? "disabled" : ""}>${esc(sysCheck?.busy ? t("Проверяю…") : t("Проверить"))}</button><button data-x="support" ${supportRep?.busy ? "disabled" : ""}>${esc(supportRep?.busy ? t("Собираю…") : t("Отчёт для поддержки"))}</button></div>${body}${supportBlock()}`;
 }
 
 function windowPanel() {
@@ -272,6 +306,8 @@ export function mountExtra(root) {
       paint();
     } else if (a === "m-copy") {
       try { await navigator.clipboard.writeText(mobile.urls[0]); toast(t("Ссылка скопирована")); } catch { toast(t("Выделите ссылку и скопируйте вручную"), "bad"); }
+    } else if (a === "m-copy-inv") {
+      try { await navigator.clipboard.writeText((mobile.secureUrls || [])[0] || ""); toast(t("Ссылка скопирована")); } catch { toast(t("Выделите ссылку и скопируйте вручную"), "bad"); }
     } else if (a === "m-regen") {
       if (!(await requireAdmin(t("новая ссылка для телефона")))) return;
       mobile = await post("/api/mobile", { enabled: true, regenerate: true });
@@ -316,6 +352,21 @@ export function mountExtra(root) {
     sysCheck = r.ok && Array.isArray(r.checks) ? { checks: r.checks } : { error: t("Не удалось выполнить проверку") };
     paint();
   });
+  on(root, "click", "[data-x=support]", async () => {
+    supportRep = { busy: true };
+    paint();
+    try {
+      const r = await fetch("/api/support-report", { cache: "no-store" });
+      const b = await r.json();
+      supportRep = r.ok && b.text ? { text: b.text + "\n" + clientFacts() } : { error: t("Не удалось собрать отчёт") };
+    } catch { supportRep = { error: t("Не удалось собрать отчёт") }; }
+    paint();
+  });
+  on(root, "click", "[data-x=support-copy]", async () => {
+    try { await navigator.clipboard.writeText(supportRep.text); toast(t("Отчёт скопирован")); }
+    catch { const ta = document.getElementById("xSupportText"); ta?.select(); toast(t("Выделено — нажмите Ctrl+C"), "bad"); }
+  });
+  on(root, "click", "[data-x=support-save]", () => download(`HookahPOS_отчёт_${new Date().toISOString().slice(0, 10)}.txt`, supportRep.text));
   const repaintPrint = () => { const a = document.activeElement?.id; const box = document.getElementById("xPrint"); if (box) box.innerHTML = printPanel(); drawLogoDraft(); if (a) document.getElementById(a)?.focus(); };
   on(root, "change", "#xDens", (el) => { db.settings.receiptDensity = el.value; touchSettings(); repaintPrint(); });
   on(root, "change", "#xFont", (el) => { db.settings.receiptFont = el.value; touchSettings(); repaintPrint(); });

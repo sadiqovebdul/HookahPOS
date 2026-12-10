@@ -3,9 +3,11 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -148,4 +150,42 @@ func diskFree(dir string) (uint64, error) {
 		return 0, e
 	}
 	return avail, nil
+}
+
+// platformReport lists Windows facts for the support report: Windows build, Edge version, and whether the
+// hookahpos:// link (used by the "program is not running" page) is registered for this user.
+func platformReport() []string {
+	const nt = `SOFTWARE\Microsoft\Windows NT\CurrentVersion`
+	win := strings.TrimSpace(regRead(syscall.HKEY_LOCAL_MACHINE, nt, "ProductName", keyWow64_64) + " " + regRead(syscall.HKEY_LOCAL_MACHINE, nt, "DisplayVersion", keyWow64_64))
+	edge := regRead(syscall.HKEY_CURRENT_USER, `Software\Microsoft\Edge\BLBeacon`, "version", 0)
+	if edge == "" {
+		edge = regRead(syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\Microsoft\EdgeUpdate\Clients\{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}`, "pv", 0x200) // 32-bit view
+	}
+	cmd := regRead(syscall.HKEY_CURRENT_USER, `Software\Classes\hookahpos\shell\open\command`, "", 0)
+	proto := "НЕ зарегистрирована (кнопка «Запустить программу» на странице ошибки не сработает)"
+	if cmd != "" {
+		proto = "зарегистрирована: " + cmd
+	}
+	out := []string{
+		"Windows: " + orDash(win) + ", сборка " + orDash(regRead(syscall.HKEY_LOCAL_MACHINE, nt, "CurrentBuild", keyWow64_64)),
+		"Microsoft Edge: " + orDash(edge),
+		"Ссылка hookahpos://: " + proto,
+	}
+	if ad := os.Getenv("APPDATA"); ad != "" {
+		_, err := os.Stat(filepath.Join(ad, `Microsoft\Windows\Start Menu\Programs\Startup\HookahPOS.lnk`))
+		out = append(out, fmt.Sprintf("Автозапуск при входе в Windows: %v", err == nil))
+	}
+	if _, err := os.Stat(`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`); err != nil {
+		if _, err2 := os.Stat(`C:\Program Files\Microsoft\Edge\Application\msedge.exe`); err2 != nil {
+			out = append(out, "msedge.exe в Program Files не найден (откроется браузер по умолчанию)")
+		}
+	}
+	return out
+}
+
+func orDash(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "—"
+	}
+	return s
 }

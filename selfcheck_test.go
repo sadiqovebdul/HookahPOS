@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -95,5 +97,44 @@ func TestSelfCheck(t *testing.T) {
 	// GET is refused
 	if rec := do(h, "GET", "/api/selfcheck", "", nil); rec.Code != 405 {
 		t.Fatalf("GET must be refused: %d", rec.Code)
+	}
+}
+
+func TestSupportReport(t *testing.T) {
+	t.Setenv("HOOKAHPOS_TELEGRAM_BASE", "http://127.0.0.1:1") // never talk to the real Telegram from a test
+	a, h := newTestApp(t)
+	secret := "123456789:AAH" + strings.Repeat("x", 32)
+	a.mu.Lock()
+	a.cfg.TelegramToken = secret
+	a.cfg.MobileToken = "mobsecret12"
+	a.mu.Unlock()
+	log := "2026/12/01 10:00:00 sending with " + secret + "\n2026/12/01 10:00:01 link http://x/#mobsecret12\n"
+	for i := 0; i < 300; i++ {
+		log += fmt.Sprintf("line %d\n", i)
+	}
+	if err := os.WriteFile(filepath.Join(a.dir, "HookahPOS.log"), []byte(log), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec := do(h, "GET", "/api/support-report", "", nil)
+	if rec.Code != 200 {
+		t.Fatalf("status %d", rec.Code)
+	}
+	var out struct{ Text string }
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Версия: " + version, "Проверка системы", "db: ", "line 299"} {
+		if !strings.Contains(out.Text, want) {
+			t.Errorf("report misses %q", want)
+		}
+	}
+	if strings.Contains(out.Text, "line 10\n") {
+		t.Error("only the tail of the log belongs in the report")
+	}
+	if strings.Contains(out.Text, secret) || strings.Contains(out.Text, "mobsecret12") || strings.Contains(out.Text, "AAHxxxx") {
+		t.Error("secrets must be masked in the report")
+	}
+	if rec := do(h, "POST", "/api/support-report", `{}`, map[string]string{"Content-Type": "application/json"}); rec.Code != 405 {
+		t.Errorf("POST must be refused, got %d", rec.Code)
 	}
 }

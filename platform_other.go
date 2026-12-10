@@ -43,3 +43,6 @@ func diskFree(dir string) (uint64, error) {
 	}
 	return uint64(st.Bavail) * uint64(st.Bsize), nil
 }
+
+// platformReport: extra platform facts for the support report (Windows only).
+func platformReport() []string { return nil }

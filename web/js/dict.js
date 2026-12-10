@@ -868,7 +868,7 @@ export const DICT = {
   "Linkin vaxtı keçib və ya söndürülüb. Kassa parametrlərindən yeni linki açın.",
   "The link is outdated or turned off. Open a new link from the till settings."
  ],
- "Ссылка — это ключ: не отправляйте её посторонним. «Новая ссылка» отключает старую. Сайт только показывает данные, изменить их с телефона нельзя.": [
+ "Ссылка — это ключ: не отправляйте её посторонним. «Новая ссылка» отключает старую. С телефона данные магазина изменить нельзя: инвентаризация лишь отправляет подсчёт, а применяете его вы на компьютере.": [
   "Link açardır: kənar şəxslərə göndərməyin. «Yeni link» köhnəsini söndürür. Səhifə yalnız məlumatı göstərir, telefondan dəyişmək olmaz.",
   "The link is a key: do not send it to strangers. “New link” turns the old one off. The page only shows data; nothing can be changed from the phone."
  ],
