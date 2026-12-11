@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func runSelfCheck(t *testing.T, h http.Handler) map[string]selfCheck {
@@ -136,5 +138,67 @@ func TestSupportReport(t *testing.T) {
 	}
 	if rec := do(h, "POST", "/api/support-report", `{}`, map[string]string{"Content-Type": "application/json"}); rec.Code != 405 {
 		t.Errorf("POST must be refused, got %d", rec.Code)
+	}
+}
+
+func TestGitHubForbiddenIsExplained(t *testing.T) {
+	reset := time.Now().Add(40 * time.Minute).Unix()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-RateLimit-Remaining", "0")
+		w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(reset, 10))
+		http.Error(w, `{"message":"API rate limit exceeded"}`, http.StatusForbidden)
+	}))
+	defer api.Close()
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/releases/tag/v7.7.7", http.StatusFound)
+	}))
+	defer web.Close()
+	oldAPI, oldPage := releaseAPI, releasePage
+	defer func() { releaseAPI, releasePage = oldAPI, oldPage }()
+	releaseAPI, releasePage = api.URL, web.URL+"/releases/latest"
+	a, _ := newTestApp(t)
+
+	// API limit used up, public page reachable: the check passes and tells why
+	c := a.checkGitHub()
+	if c.Status != "ok" || !strings.Contains(c.Detail, "v7.7.7") || !strings.Contains(c.Detail, "ограничил") {
+		t.Fatalf("limit + reachable site: %+v", c)
+	}
+	// both closed: a warning that names the reason and the time to retry
+	releasePage = "http://127.0.0.1:1/x"
+	c = a.checkGitHub()
+	want := time.Unix(reset, 0).Format("15:04")
+	if c.Status != "warn" || !strings.Contains(c.Detail, want) {
+		t.Fatalf("limit + unreachable site: %+v (want time %s)", c, want)
+	}
+	// a plain 403 (provider/antivirus) gets its own explanation
+	api2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "blocked", http.StatusForbidden) }))
+	defer api2.Close()
+	releaseAPI = api2.URL
+	if c = a.checkGitHub(); c.Status != "warn" || !strings.Contains(c.Detail, "403") || !strings.Contains(c.Detail, "провайдер") {
+		t.Fatalf("plain 403: %+v", c)
+	}
+}
+
+func TestUpdateCheckSurvivesGitHubAPILimit(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-RateLimit-Remaining", "0")
+		http.Error(w, "limit", http.StatusForbidden)
+	}))
+	defer api.Close()
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/releases/tag/v8.1.0", http.StatusFound)
+	}))
+	defer web.Close()
+	oldAPI, oldPage, oldBase := releaseAPI, releasePage, releaseDownloadBase
+	defer func() { releaseAPI, releasePage, releaseDownloadBase = oldAPI, oldPage, oldBase }()
+	releaseAPI, releasePage, releaseDownloadBase = api.URL, web.URL+"/releases/latest", "https://example.test/dl"
+	rel, err := fetchLatestRelease()
+	if err != nil {
+		t.Fatal(err)
+	}
+	setup, sums := setupAsset(rel)
+	if rel.Tag != "v8.1.0" || setup == nil || sums == nil ||
+		setup.URL != "https://example.test/dl/v8.1.0/HookahPOS_Setup_8.1.0_x64.exe" || sums.URL != "https://example.test/dl/v8.1.0/SHA256SUMS.txt" {
+		t.Fatalf("fallback release wrong: %+v", rel)
 	}
 }

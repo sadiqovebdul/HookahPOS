@@ -587,19 +587,74 @@ func ghGet(url string, v any) error {
 	if resp.StatusCode == http.StatusNotFound {
 		return errors.New("релизов не найдено (репозиторий закрытый или релиз ещё не создан)")
 	}
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+		return &ghDenied{status: resp.StatusCode, remaining: resp.Header.Get("X-RateLimit-Remaining"), reset: resp.Header.Get("X-RateLimit-Reset")}
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("GitHub ответил %d", resp.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(v)
 }
 
+// ghDenied is GitHub's 403/429. Without a login GitHub allows only 60 API requests per hour per internet address, and many
+// shops share one address (provider NAT, one router), so a 403 usually means "limit used up", not "no access".
+type ghDenied struct {
+	status           int
+	remaining, reset string
+}
+
+func (e *ghDenied) Error() string {
+	if e.remaining == "0" {
+		if ts, err := strconv.ParseInt(e.reset, 10, 64); err == nil {
+			return fmt.Sprintf("GitHub временно ограничил число запросов с вашего интернет-адреса (лимит 60 в час на адрес) — повторите после %s", time.Unix(ts, 0).Format("15:04"))
+		}
+		return "GitHub временно ограничил число запросов с вашего интернет-адреса — повторите через час"
+	}
+	return fmt.Sprintf("GitHub ответил %d: доступ к api.github.com закрыт (интернет-провайдер, антивирус, прокси или общий лимит запросов) — повторите позже", e.status)
+}
+
+// releasePage is the public page that redirects to the newest release; it has no API limit.
+var releasePage = "https://github.com/" + updateRepo + "/releases/latest"
+
+// latestTagFromWeb reads the newest release tag from the redirect of the public releases page (no API, no limit).
+func latestTagFromWeb() (string, error) {
+	c := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, _ := http.NewRequest(http.MethodGet, releasePage, nil)
+	req.Header.Set("User-Agent", "HookahPOS/"+version)
+	resp, err := c.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	loc := resp.Header.Get("Location")
+	if i := strings.LastIndex(loc, "/tag/"); i >= 0 && resp.StatusCode/100 == 3 {
+		return loc[i+5:], nil
+	}
+	return "", fmt.Errorf("страница релизов ответила %d", resp.StatusCode)
+}
+
 func fetchLatestRelease() (*ghRelease, error) {
 	var rel ghRelease
 	if err := ghGet(releaseAPI, &rel); err != nil {
+		// API limit / blocked API: the public releases page and the download links still work and need no API
+		var denied *ghDenied
+		if errors.As(err, &denied) {
+			if tag, werr := latestTagFromWeb(); werr == nil {
+				v := strings.TrimPrefix(tag, "v")
+				base := releaseDownloadBase + "/" + tag + "/"
+				return &ghRelease{Tag: tag, Body: "", Assets: []ghAsset{
+					{Name: "HookahPOS_Setup_" + v + "_x64.exe", URL: base + "HookahPOS_Setup_" + v + "_x64.exe"},
+					{Name: "SHA256SUMS.txt", URL: base + "SHA256SUMS.txt"},
+				}}, nil
+			}
+		}
 		return nil, err
 	}
 	return &rel, nil
 }
+
+// releaseDownloadBase is where release files live; a variable so tests can point it to a local server.
+var releaseDownloadBase = "https://github.com/" + updateRepo + "/releases/download"
 
 // releasesAPI lists recent releases (newest first); a variable so tests can point it to a local server.
 var releasesAPI = "https://api.github.com/repos/" + updateRepo + "/releases?per_page=30"

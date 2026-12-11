@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -101,6 +102,13 @@ func (a *app) checkBackupDir() selfCheck {
 func (a *app) checkGitHub() selfCheck {
 	var rel ghRelease
 	if err := ghGet(releaseAPI, &rel); err != nil {
+		var denied *ghDenied
+		if errors.As(err, &denied) {
+			// the API said no (usually its hourly limit); the public releases page still shows whether GitHub is reachable
+			if tag, werr := latestTagFromWeb(); werr == nil {
+				return selfCheck{"github", "ok", tag + " (сайт GitHub доступен; запросы программы к API временно ограничены: " + err.Error() + ")"}
+			}
+		}
 		return selfCheck{"github", "warn", err.Error()}
 	}
 	return selfCheck{"github", "ok", rel.Tag}
